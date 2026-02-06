@@ -9,10 +9,12 @@ import {
     LogOut
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useRouter } from 'next/navigation';
 import CreateUserModal from '../modals/CreateUserModal';
 import CreateWorkspaceModal from '../modals/CreateWorkspaceModal';
 
 const Sidebar = () => {
+    const router = useRouter();
     const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
     const [isCreateWorkspaceModalOpen, setIsCreateWorkspaceModalOpen] = useState(false);
 
@@ -27,7 +29,11 @@ const Sidebar = () => {
             label: 'Create Workspace',
             action: () => setIsCreateWorkspaceModalOpen(true)
         },
-        { icon: <LayoutGrid size={20} />, label: 'Manage created Workspaces', action: () => { } },
+        {
+            icon: <LayoutGrid size={20} />,
+            label: 'Manage created Workspaces',
+            action: () => router.push('/superadmin/manage-workspaces')
+        },
         { icon: <Users size={20} />, label: 'Manage admins', action: () => { } },
     ];
 
@@ -35,7 +41,10 @@ const Sidebar = () => {
         <>
             <aside className="fixed left-0 top-0 h-screen w-64 bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col p-6 z-50">
                 {/* Profile Header */}
-                <div className="flex items-center mb-10">
+                <div
+                    className="flex items-center mb-10 cursor-pointer hover:opacity-80 transition-opacity"
+                    onClick={() => router.push('/superadmin')}
+                >
                     <div className="w-12 h-12 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-lg ring-4 ring-indigo-100 dark:ring-indigo-900/30">
                         AS
                     </div>
