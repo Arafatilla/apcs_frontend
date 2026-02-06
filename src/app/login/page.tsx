@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Mail, Lock, LogIn, AlertCircle, ArrowLeft } from 'lucide-react';
@@ -8,11 +8,23 @@ import { useAuth } from '@/context/AuthContext';
 
 const LoginPage = () => {
     const router = useRouter();
-    const { login, isLoading, isSuperAdmin } = useAuth();
+    const { login, isLoading, isSuperAdmin, isAuthenticated, user } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Redirect if already logged in
+    useEffect(() => {
+        if (!isLoading && isAuthenticated && user) {
+            if (isSuperAdmin) {
+                router.push('/superadmin');
+            } else {
+                // ADMIN and USER both go to admin dashboard
+                router.push('/admin');
+            }
+        }
+    }, [isLoading, isAuthenticated, user, isSuperAdmin, router]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();

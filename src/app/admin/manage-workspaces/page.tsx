@@ -51,7 +51,7 @@ const AdminManageWorkspacesPage = () => {
         return;
       }
       if (currentUser.role !== "ADMIN") {
-        router.push("/dashboard");
+        router.push("/admin");
         return;
       }
       fetchWorkspaces();

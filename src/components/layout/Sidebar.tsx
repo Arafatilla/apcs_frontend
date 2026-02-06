@@ -9,7 +9,8 @@ import {
     LogOut,
     Crown,
     Shield,
-    User
+    User,
+    MessageSquare
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
@@ -80,6 +81,11 @@ const Sidebar = () => {
             icon: <Users size={20} />,
             label: 'Manage users',
             action: () => router.push('/superadmin/manage-users')
+        },
+        {
+            icon: <MessageSquare size={20} />,
+            label: 'Chat Room',
+            action: () => router.push('/chatroom')
         },
     ];
 

@@ -22,12 +22,8 @@ const SuperAdminDashboard = () => {
     useEffect(() => {
         // Only redirect if not loading and user is not SuperAdmin
         if (!authLoading && user && !isSuperAdmin) {
-            // Redirect non-superadmin users to their appropriate dashboard
-            if (user.role === 'ADMIN') {
-                router.push('/admin');
-            } else {
-                router.push('/dashboard');
-            }
+            // Redirect non-superadmin users to admin dashboard
+            router.push('/admin');
         }
     }, [authLoading, user, isSuperAdmin, router]);
 

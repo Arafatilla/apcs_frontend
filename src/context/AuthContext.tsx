@@ -72,24 +72,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const initAuth = async () => {
             setIsLoading(true);
             
-            // First try to refresh existing session
-            const hasSession = await refreshUser();
-            
-            // If no session exists and no explicit logout flag, auto-login as SuperAdmin
-            // This ensures SuperAdmin is auto-logged on fresh app load
-            const explicitLogout = sessionStorage.getItem('explicitLogout');
-            if (!hasSession && !explicitLogout) {
-                await autoLoginSuperAdmin();
-            }
-            
-            // Clear the flag after checking
-            sessionStorage.removeItem('explicitLogout');
+            // Try to refresh existing session
+            await refreshUser();
             
             setIsLoading(false);
         };
 
         initAuth();
-    }, [refreshUser, autoLoginSuperAdmin]);
+    }, [refreshUser]);
 
     const login = async (email: string, password: string) => {
         const response = await api.login(email, password);
@@ -104,8 +94,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     const logout = async () => {
-        const currentUserRole = user?.role;
-        
         try {
             await api.logout();
         } catch (error) {
@@ -114,15 +102,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             localStorage.removeItem('accessToken');
             localStorage.removeItem('refreshToken');
             setUser(null);
-            
-            // If SuperAdmin logs out, auto-login again (SuperAdmin is always logged in)
-            // But if an Admin/User logs out, don't auto-login SuperAdmin - let them stay logged out
-            if (currentUserRole === 'SUPERADMIN') {
-                await autoLoginSuperAdmin();
-            } else {
-                // Set flag to prevent auto-login on page refresh
-                sessionStorage.setItem('explicitLogout', 'true');
-            }
         }
     };
 

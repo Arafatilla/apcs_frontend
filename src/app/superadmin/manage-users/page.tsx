@@ -61,7 +61,7 @@ const ManageUsersPage = () => {
       currentUser &&
       !["SUPERADMIN", "ADMIN"].includes(currentUser.role)
     ) {
-      router.push("/dashboard");
+      router.push("/admin");
       return;
     }
 

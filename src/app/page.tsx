@@ -14,13 +14,14 @@ export default function Home() {
         // SuperAdmin always goes to superadmin dashboard
         if (isSuperAdmin) {
           router.push('/superadmin');
-        } else if (user.role === 'ADMIN') {
-          router.push('/admin');
         } else {
-          router.push('/dashboard');
+          // ADMIN and USER both go to admin dashboard
+          router.push('/admin');
         }
+      } else {
+        // Not authenticated - redirect to login
+        router.push('/login');
       }
-      // If not authenticated, AuthProvider will auto-login SuperAdmin
     }
   }, [isLoading, isAuthenticated, user, isSuperAdmin, router]);
 

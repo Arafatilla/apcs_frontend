@@ -27,7 +27,7 @@ const AdminDashboard = () => {
         return;
       }
       if (user.role === "USER") {
-        router.push("/dashboard");
+        // USER stays on admin page but with limited access
         return;
       }
       // ADMIN - fetch workspaces

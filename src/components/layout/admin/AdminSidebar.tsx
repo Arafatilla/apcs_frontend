@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { UserPlus, PlusCircle, LayoutGrid, Users, LogOut } from "lucide-react";
+import { UserPlus, PlusCircle, LayoutGrid, Users, LogOut, MessageSquare } from "lucide-react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import AdminCreateUserModal from "@/components/modals/admin/AdminCreateUserModal";
@@ -49,6 +49,11 @@ const AdminSidebar = () => {
       icon: <Users size={20} />,
       label: "Manage Users",
       action: () => router.push("/admin/manage-users"),
+    },
+    {
+      icon: <MessageSquare size={20} />,
+      label: "Chat Room",
+      action: () => router.push("/chatroom"),
     },
   ];
 
