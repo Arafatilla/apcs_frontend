@@ -11,7 +11,6 @@ export default function Home() {
   useEffect(() => {
     if (!isLoading) {
       if (isAuthenticated && user) {
-<<<<<<< HEAD
         // SuperAdmin always goes to superadmin dashboard
         if (isSuperAdmin) {
           router.push('/superadmin');
@@ -22,10 +21,6 @@ export default function Home() {
       } else {
         // Not authenticated - redirect to login
         router.push('/login');
-=======
-        // All authenticated users go to unified dashboard
-        router.push("/dashboard");
->>>>>>> main
       }
     }
   }, [isLoading, isAuthenticated, user, isSuperAdmin, router]);

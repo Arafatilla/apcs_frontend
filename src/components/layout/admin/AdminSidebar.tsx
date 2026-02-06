@@ -58,12 +58,13 @@ const AdminSidebar = () => {
       icon: <MessageSquare size={20} />,
       label: "Chat Room",
       action: () => router.push("/chatroom"),
+      roles: ['ADMIN', 'USER'] // All non-SUPERADMIN users can access chat
     },
   ];
 
   // Filter menu items based on user role
   const visibleMenuItems = menuItems.filter(item =>
-    item.roles.includes(user?.role || 'USER')
+    !item.roles || item.roles.includes(user?.role || 'USER')
   );
 
   return (
