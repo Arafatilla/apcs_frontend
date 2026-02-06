@@ -12,11 +12,18 @@ import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import AdminCreateUserModal from '@/components/modals/admin/AdminCreateUserModal';
 import CreateWorkspaceModal from '@/components/modals/CreateWorkspaceModal';
+import { useAuth } from '@/context/AuthContext';
 
 const AdminSidebar = () => {
     const router = useRouter();
+    const { user, logout } = useAuth();
     const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
     const [isCreateWorkspaceModalOpen, setIsCreateWorkspaceModalOpen] = useState(false);
+
+    const handleLogout = async () => {
+        await logout();
+        router.push('/login');
+    };
 
     const menuItems = [
         {
@@ -49,11 +56,11 @@ const AdminSidebar = () => {
                     onClick={() => router.push('/admin')}
                 >
                     <div className="w-12 h-12 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-lg ring-4 ring-indigo-100 dark:ring-indigo-900/30">
-                        AD
+                        {user?.name?.charAt(0).toUpperCase() || 'A'}
                     </div>
                     <div className="ml-3">
-                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Admin</p>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400">MicroHack Dashboard</p>
+                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{user?.name || 'Admin'}</p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">{user?.role || 'ADMIN'}</p>
                     </div>
                 </div>
 
@@ -80,6 +87,7 @@ const AdminSidebar = () => {
                     <motion.button
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
+                        onClick={handleLogout}
                         className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-xl font-medium shadow-md transition-all duration-200"
                     >
                         <LogOut size={18} />

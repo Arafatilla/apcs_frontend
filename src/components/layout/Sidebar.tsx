@@ -6,17 +6,59 @@ import {
     PlusCircle,
     LayoutGrid,
     Users,
-    LogOut
+    LogOut,
+    Crown,
+    Shield,
+    User
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import CreateUserModal from '../modals/CreateUserModal';
 import CreateWorkspaceModal from '../modals/CreateWorkspaceModal';
+import { useAuth } from '@/context/AuthContext';
 
 const Sidebar = () => {
     const router = useRouter();
+    const { user, logout, isAuthenticated, isSuperAdmin } = useAuth();
     const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
     const [isCreateWorkspaceModalOpen, setIsCreateWorkspaceModalOpen] = useState(false);
+
+    const handleLogout = async () => {
+        await logout();
+        // Non-SuperAdmin users go to login page
+        if (!isSuperAdmin) {
+            router.push('/login');
+        }
+    };
+
+    const getInitials = (name: string, email: string) => {
+        if (name) {
+            return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+        }
+        return email.substring(0, 2).toUpperCase();
+    };
+
+    const getRoleIcon = (role: string) => {
+        switch (role) {
+            case 'SUPERADMIN':
+                return <Crown size={12} className="text-amber-500" />;
+            case 'ADMIN':
+                return <Shield size={12} className="text-indigo-500" />;
+            default:
+                return <User size={12} className="text-zinc-400" />;
+        }
+    };
+
+    const getRoleLabel = (role: string) => {
+        switch (role) {
+            case 'SUPERADMIN':
+                return 'Super Admin';
+            case 'ADMIN':
+                return 'Admin';
+            default:
+                return 'User';
+        }
+    };
 
     const menuItems = [
         {
@@ -50,11 +92,18 @@ const Sidebar = () => {
                     onClick={() => router.push('/superadmin')}
                 >
                     <div className="w-12 h-12 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-lg ring-4 ring-indigo-100 dark:ring-indigo-900/30">
-                        AS
+                        {user ? getInitials(user.name, user.email) : 'U'}
                     </div>
                     <div className="ml-3">
-                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Super Admin</p>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400">MicroHack Dashboard</p>
+                        <div className="flex items-center gap-1.5">
+                            <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                                {user?.name || 'Guest'}
+                            </p>
+                            {user && getRoleIcon(user.role)}
+                        </div>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                            {user ? getRoleLabel(user.role) : 'Not logged in'}
+                        </p>
                     </div>
                 </div>
 
@@ -78,16 +127,38 @@ const Sidebar = () => {
                     ))}
                 </nav>
 
-                {/* Sign Out */}
-                <div className="mt-auto pt-6 border-t border-zinc-100 dark:border-zinc-900">
-                    <motion.button
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-xl font-medium shadow-md transition-all duration-200"
-                    >
-                        <LogOut size={18} />
-                        <span className="text-sm">Sign out</span>
-                    </motion.button>
+                {/* Footer Actions */}
+                <div className="mt-auto pt-6 border-t border-zinc-100 dark:border-zinc-900 space-y-3">
+                    {/* SuperAdmin is always logged in - just show status */}
+                    {isSuperAdmin ? (
+                        <div className="text-center py-2">
+                            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/20 rounded-full">
+                                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                                <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                                    SuperAdmin Active
+                                </p>
+                            </div>
+                        </div>
+                    ) : isAuthenticated ? (
+                        <motion.button
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
+                            onClick={handleLogout}
+                            className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-xl font-medium shadow-md transition-all duration-200"
+                        >
+                            <LogOut size={18} />
+                            <span className="text-sm">Sign out</span>
+                        </motion.button>
+                    ) : (
+                        <motion.button
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
+                            onClick={() => router.push('/login')}
+                            className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-medium shadow-md transition-all duration-200"
+                        >
+                            <span className="text-sm">Sign in</span>
+                        </motion.button>
+                    )}
                 </div>
             </aside>
 
