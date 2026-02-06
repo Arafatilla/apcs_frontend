@@ -1,250 +1,567 @@
 /**
- * API service layer for connecting to the backend
+ * API service layer for connecting to the APCS backend
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api";
+
+// ═══════════════════════════════════════════════════════════════
+// Types
+// ═══════════════════════════════════════════════════════════════
 
 interface ApiResponse<T> {
-    success: boolean;
-    message?: string;
-    data?: T;
-    pagination?: {
-        page: number;
-        limit: number;
-        total: number;
-        totalPages: number;
-    };
+  success: boolean;
+  message?: string;
+  data?: T;
+  pagination?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 interface User {
-    id: string;
-    email: string;
-    name: string;
-    role: 'SUPERADMIN' | 'ADMIN' | 'USER';
-    createdAt: string;
-    updatedAt: string;
+  id: string;
+  email: string;
+  name: string;
+  role: "SUPERADMIN" | "ADMIN" | "USER";
+  createdAt: string;
+  updatedAt?: string;
 }
 
 interface LoginResponse {
-    user: User;
-    accessToken: string;
-    refreshToken: string;
+  user: User;
+  accessToken: string;
+  refreshToken: string;
+  tokenType: string;
+  expiresIn: number;
 }
 
 interface CreateUserData {
-    email: string;
-    password: string;
-    name: string;
-    role: 'ADMIN' | 'USER';
+  email: string;
+  password: string;
+  name: string;
+  role: "ADMIN" | "USER";
 }
 
 interface Space {
-    id: string;
-    name: string;
-    methodology: 'KANBAN' | 'SCRUM';
-    ownerId: string;
-    owner?: User;
-    createdAt: string;
-    members?: SpaceMember[];
-    _count?: {
-        members: number;
-    };
+  id: string;
+  name: string;
+  methodology: "KANBAN" | "SCRUM";
+  ownerId: string;
+  owner?: User;
+  createdAt: string;
+  members?: SpaceMember[];
+  _count?: {
+    members: number;
+  };
 }
 
 interface CreateSpaceData {
-    name: string;
-    methodology: 'KANBAN' | 'SCRUM';
-    ownerId?: string;
+  name: string;
+  methodology: "KANBAN" | "SCRUM";
+  ownerId?: string;
 }
 
 interface SpaceMember {
-    id: string;
-    spaceId: string;
-    userId: string;
-    scrumRole?: 'PRODUCT_OWNER' | 'SCRUM_MASTER' | 'DEVELOPER' | null;
-    joinedAt: string;
-    user?: User;
+  id: string;
+  spaceId: string;
+  userId: string;
+  scrumRole?: "PRODUCT_OWNER" | "SCRUM_MASTER" | "DEVELOPER" | null;
+  joinedAt: string;
+  user?: User;
 }
 
+interface Invitation {
+  id: string;
+  email: string;
+  role: "USER" | "ADMIN";
+  status: "PENDING" | "ACCEPTED" | "DENIED";
+  senderId: string;
+  senderName?: string;
+  senderEmail?: string;
+  receiverId?: string;
+  createdAt: string;
+  respondedAt?: string;
+  sender?: User;
+  receiver?: User;
+}
+
+interface Sprint {
+  id: string;
+  spaceId: string;
+  name: string;
+  goal?: string;
+  status: "PLANNING" | "ACTIVE" | "COMPLETED";
+  startDate?: string;
+  endDate?: string;
+  createdAt: string;
+}
+
+type MeetingType =
+  | "DAILY_STANDUP"
+  | "SPRINT_PLANNING"
+  | "SPRINT_REVIEW"
+  | "SPRINT_RETROSPECTIVE"
+  | "BACKLOG_REFINEMENT"
+  | "CUSTOM";
+
+interface Meeting {
+  id: string;
+  spaceId: string;
+  sprintId?: string;
+  title: string;
+  description?: string;
+  type: MeetingType;
+  scheduledAt: string;
+  duration: number;
+  createdById: string;
+  createdBy?: User;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface CreateMeetingData {
+  title: string;
+  description?: string;
+  type: MeetingType;
+  scheduledAt: string;
+  duration: number;
+  sprintId?: string;
+}
+
+interface CreateSprintData {
+  name: string;
+  goal?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// API Service Class
+// ═══════════════════════════════════════════════════════════════
+
 class ApiService {
-    private getToken(): string | null {
-        if (typeof window !== 'undefined') {
-            return localStorage.getItem('accessToken');
-        }
-        return null;
+  private getToken(): string | null {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("accessToken");
+    }
+    return null;
+  }
+
+  private async request<T>(
+    endpoint: string,
+    options: RequestInit = {}
+  ): Promise<ApiResponse<T>> {
+    const token = this.getToken();
+
+    const headers: HeadersInit = {
+      "Content-Type": "application/json",
+      ...options.headers,
+    };
+
+    if (token) {
+      (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
     }
 
-    private async request<T>(
-        endpoint: string,
-        options: RequestInit = {}
-    ): Promise<ApiResponse<T>> {
-        const token = this.getToken();
-        
-        const headers: HeadersInit = {
-            'Content-Type': 'application/json',
-            ...options.headers,
-        };
+    try {
+      const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        headers,
+      });
 
-        if (token) {
-            (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
-        }
+      // Check if response is JSON
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        const text = await response.text();
+        console.error("Non-JSON response:", text.substring(0, 200));
+        throw new Error(
+          "Backend server not available. Make sure the server is running on port 3000."
+        );
+      }
 
-        try {
-            const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-                ...options,
-                headers,
-            });
+      const data = await response.json();
 
-            // Check if response is JSON
-            const contentType = response.headers.get('content-type');
-            if (!contentType || !contentType.includes('application/json')) {
-                // Got HTML or non-JSON response - likely server not running or wrong URL
-                const text = await response.text();
-                console.error('Non-JSON response:', text.substring(0, 200));
-                throw new Error('Backend server not available. Make sure the server is running on port 3001.');
-            }
+      if (!response.ok) {
+        throw new Error(data.message || "An error occurred");
+      }
 
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.message || 'An error occurred');
-            }
-
-            return data;
-        } catch (error) {
-            if (error instanceof TypeError && error.message.includes('fetch')) {
-                throw new Error('Cannot connect to backend server. Make sure it is running on http://localhost:3001');
-            }
-            if (error instanceof Error) {
-                throw error;
-            }
-            throw new Error('Network error');
-        }
+      return data;
+    } catch (error) {
+      if (error instanceof TypeError && error.message.includes("fetch")) {
+        throw new Error(
+          "Cannot connect to backend server. Make sure it is running on http://localhost:3000"
+        );
+      }
+      if (error instanceof Error) {
+        throw error;
+      }
+      throw new Error("Network error");
     }
+  }
 
-    // Auth endpoints
-    async login(email: string, password: string): Promise<ApiResponse<LoginResponse>> {
-        return this.request<LoginResponse>('/auth/login', {
-            method: 'POST',
-            body: JSON.stringify({ email, password }),
-        });
-    }
+  // ═══════════════════════════════════════════════════════════
+  // Auth endpoints
+  // ═══════════════════════════════════════════════════════════
 
-    async logout(): Promise<ApiResponse<void>> {
-        return this.request<void>('/auth/logout', {
-            method: 'POST',
-        });
-    }
+  async login(
+    email: string,
+    password: string
+  ): Promise<ApiResponse<LoginResponse>> {
+    return this.request<LoginResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+  }
 
-    async refreshToken(refreshToken: string): Promise<ApiResponse<{ accessToken: string; refreshToken: string }>> {
-        return this.request('/auth/refresh', {
-            method: 'POST',
-            body: JSON.stringify({ refreshToken }),
-        });
-    }
+  async logout(): Promise<ApiResponse<void>> {
+    return this.request<void>("/auth/logout", {
+      method: "POST",
+    });
+  }
 
-    async getCurrentUser(): Promise<ApiResponse<User>> {
-        return this.request<User>('/users/me');
-    }
+  async refreshToken(
+    refreshToken: string
+  ): Promise<ApiResponse<{ accessToken: string; refreshToken: string }>> {
+    return this.request("/auth/refresh", {
+      method: "POST",
+      body: JSON.stringify({ refreshToken }),
+    });
+  }
 
-    // User management endpoints
-    async getUsers(page = 1, limit = 10): Promise<{ success: boolean; data: User[]; pagination?: { total: number; page: number; totalPages: number } }> {
-        const response = await this.request<{ users: User[]; total: number; page: number; totalPages: number }>(`/users?page=${page}&limit=${limit}`);
-        return {
-            success: response.success,
-            data: response.data?.users || [],
-            pagination: response.data ? {
-                total: response.data.total,
-                page: response.data.page,
-                totalPages: response.data.totalPages
-            } : undefined
-        };
-    }
+  async getCurrentUser(): Promise<ApiResponse<User>> {
+    return this.request<User>("/users/me");
+  }
 
-    async getUserById(id: string): Promise<ApiResponse<User>> {
-        return this.request<User>(`/users/${id}`);
-    }
+  // ═══════════════════════════════════════════════════════════
+  // User management endpoints
+  // ═══════════════════════════════════════════════════════════
 
-    async createUser(userData: CreateUserData): Promise<ApiResponse<User>> {
-        return this.request<User>('/users', {
-            method: 'POST',
-            body: JSON.stringify(userData),
-        });
-    }
+  async getUsers(
+    page = 1,
+    limit = 10
+  ): Promise<{
+    success: boolean;
+    data: User[];
+    pagination?: { total: number; page: number; totalPages: number };
+  }> {
+    const response = await this.request<{
+      users: User[];
+      total: number;
+      page: number;
+      totalPages: number;
+    }>(`/users?page=${page}&limit=${limit}`);
+    return {
+      success: response.success,
+      data: response.data?.users || [],
+      pagination: response.data
+        ? {
+            total: response.data.total,
+            page: response.data.page,
+            totalPages: response.data.totalPages,
+          }
+        : undefined,
+    };
+  }
 
-    async updateUser(id: string, userData: Partial<{ name: string; email: string }>): Promise<ApiResponse<User>> {
-        return this.request<User>(`/users/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify(userData),
-        });
-    }
+  async getUserById(id: string): Promise<ApiResponse<User>> {
+    return this.request<User>(`/users/${id}`);
+  }
 
-    async updateUserRole(id: string, role: 'ADMIN' | 'USER'): Promise<ApiResponse<User>> {
-        return this.request<User>(`/users/${id}/role`, {
-            method: 'PATCH',
-            body: JSON.stringify({ role }),
-        });
-    }
+  async createUser(userData: CreateUserData): Promise<ApiResponse<User>> {
+    return this.request<User>("/users", {
+      method: "POST",
+      body: JSON.stringify(userData),
+    });
+  }
 
-    async deleteUser(id: string): Promise<ApiResponse<void>> {
-        return this.request<void>(`/users/${id}`, {
-            method: 'DELETE',
-        });
-    }
+  async updateUser(
+    id: string,
+    userData: Partial<{ name: string; email: string }>
+  ): Promise<ApiResponse<User>> {
+    return this.request<User>(`/users/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(userData),
+    });
+  }
 
-    // Space/Workspace endpoints
-    async createSpace(data: CreateSpaceData): Promise<ApiResponse<Space>> {
-        return this.request<Space>('/spaces', {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-    }
+  async updateUserRole(
+    id: string,
+    role: "ADMIN" | "USER"
+  ): Promise<ApiResponse<User>> {
+    return this.request<User>(`/users/${id}/role`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    });
+  }
 
-    async getSpaces(page = 1, limit = 10): Promise<{ success: boolean; data: Space[]; pagination?: { total: number; page: number; totalPages: number } }> {
-        const response = await this.request<{ spaces: Space[]; total: number; page: number; totalPages: number }>(`/spaces?page=${page}&limit=${limit}`);
-        return {
-            success: response.success,
-            data: response.data?.spaces || [],
-            pagination: response.data ? {
-                total: response.data.total,
-                page: response.data.page,
-                totalPages: response.data.totalPages
-            } : undefined
-        };
-    }
+  async deleteUser(id: string): Promise<ApiResponse<void>> {
+    return this.request<void>(`/users/${id}`, {
+      method: "DELETE",
+    });
+  }
 
-    async getMySpaces(): Promise<ApiResponse<Space[]>> {
-        return this.request<Space[]>('/spaces/my');
-    }
+  // ═══════════════════════════════════════════════════════════
+  // Invitation endpoints
+  // ═══════════════════════════════════════════════════════════
 
-    async getSpaceById(id: string): Promise<ApiResponse<Space>> {
-        return this.request<Space>(`/spaces/${id}`);
-    }
+  async createInvitation(
+    email: string,
+    role: "USER" | "ADMIN"
+  ): Promise<ApiResponse<Invitation>> {
+    return this.request<Invitation>("/invitations", {
+      method: "POST",
+      body: JSON.stringify({ email, role }),
+    });
+  }
 
-    async deleteSpace(id: string): Promise<ApiResponse<void>> {
-        return this.request<void>(`/spaces/${id}`, {
-            method: 'DELETE',
-        });
-    }
+  async getInvitations(): Promise<ApiResponse<Invitation[]>> {
+    return this.request<Invitation[]>("/invitations");
+  }
 
-    // Space member endpoints
-    async addSpaceMember(spaceId: string, userId: string, scrumRole?: 'PRODUCT_OWNER' | 'SCRUM_MASTER' | 'DEVELOPER'): Promise<ApiResponse<SpaceMember>> {
-        return this.request<SpaceMember>(`/spaces/${spaceId}/members`, {
-            method: 'POST',
-            body: JSON.stringify({ userId, scrumRole }),
-        });
-    }
+  async checkInvitations(email: string): Promise<ApiResponse<Invitation[]>> {
+    return this.request<Invitation[]>(
+      `/invitations/check/${encodeURIComponent(email)}`
+    );
+  }
 
-    async getSpaceMembers(spaceId: string): Promise<ApiResponse<SpaceMember[]>> {
-        return this.request<SpaceMember[]>(`/spaces/${spaceId}/members`);
-    }
+  async acceptInvitation(
+    id: string,
+    email: string,
+    password: string,
+    name: string
+  ): Promise<ApiResponse<{ user: User; invitation: Invitation }>> {
+    return this.request<{ user: User; invitation: Invitation }>(
+      `/invitations/${id}/accept`,
+      {
+        method: "POST",
+        body: JSON.stringify({ email, password, name }),
+      }
+    );
+  }
 
-    async removeSpaceMember(spaceId: string, userId: string): Promise<ApiResponse<void>> {
-        return this.request<void>(`/spaces/${spaceId}/members/${userId}`, {
-            method: 'DELETE',
-        });
-    }
+  async denyInvitation(
+    id: string,
+    email: string
+  ): Promise<ApiResponse<Invitation>> {
+    return this.request<Invitation>(`/invitations/${id}/deny`, {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  async cancelInvitation(id: string): Promise<ApiResponse<void>> {
+    return this.request<void>(`/invitations/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // Space/Workspace endpoints
+  // ═══════════════════════════════════════════════════════════
+
+  async createSpace(data: CreateSpaceData): Promise<ApiResponse<Space>> {
+    return this.request<Space>("/spaces", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getSpaces(
+    page = 1,
+    limit = 10
+  ): Promise<{
+    success: boolean;
+    data: Space[];
+    pagination?: { total: number; page: number; totalPages: number };
+  }> {
+    const response = await this.request<{
+      spaces: Space[];
+      total: number;
+      page: number;
+      totalPages: number;
+    }>(`/spaces?page=${page}&limit=${limit}`);
+    return {
+      success: response.success,
+      data: response.data?.spaces || [],
+      pagination: response.data
+        ? {
+            total: response.data.total,
+            page: response.data.page,
+            totalPages: response.data.totalPages,
+          }
+        : undefined,
+    };
+  }
+
+  async getMySpaces(): Promise<ApiResponse<Space[]>> {
+    return this.request<Space[]>("/spaces/my");
+  }
+
+  async getSpaceById(id: string): Promise<ApiResponse<Space>> {
+    return this.request<Space>(`/spaces/${id}`);
+  }
+
+  async updateSpace(
+    id: string,
+    data: Partial<{ name: string; methodology: "KANBAN" | "SCRUM" }>
+  ): Promise<ApiResponse<Space>> {
+    return this.request<Space>(`/spaces/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteSpace(id: string): Promise<ApiResponse<void>> {
+    return this.request<void>(`/spaces/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // Space member endpoints
+  // ═══════════════════════════════════════════════════════════
+
+  async addSpaceMember(
+    spaceId: string,
+    userId: string,
+    scrumRole?: "PRODUCT_OWNER" | "SCRUM_MASTER" | "DEVELOPER"
+  ): Promise<ApiResponse<SpaceMember>> {
+    return this.request<SpaceMember>(`/spaces/${spaceId}/members`, {
+      method: "POST",
+      body: JSON.stringify({ userId, scrumRole }),
+    });
+  }
+
+  async getSpaceMembers(spaceId: string): Promise<ApiResponse<SpaceMember[]>> {
+    return this.request<SpaceMember[]>(`/spaces/${spaceId}/members`);
+  }
+
+  async updateMemberRole(
+    spaceId: string,
+    userId: string,
+    scrumRole: "PRODUCT_OWNER" | "SCRUM_MASTER" | "DEVELOPER"
+  ): Promise<ApiResponse<SpaceMember>> {
+    return this.request<SpaceMember>(`/spaces/${spaceId}/members/${userId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ scrumRole }),
+    });
+  }
+
+  async removeSpaceMember(
+    spaceId: string,
+    userId: string
+  ): Promise<ApiResponse<void>> {
+    return this.request<void>(`/spaces/${spaceId}/members/${userId}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // Sprint endpoints (SCRUM spaces only)
+  // ═══════════════════════════════════════════════════════════
+
+  async createSprint(
+    spaceId: string,
+    data: CreateSprintData
+  ): Promise<ApiResponse<Sprint>> {
+    return this.request<Sprint>(`/spaces/${spaceId}/sprints`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getSpaceSprints(spaceId: string): Promise<ApiResponse<Sprint[]>> {
+    return this.request<Sprint[]>(`/spaces/${spaceId}/sprints`);
+  }
+
+  async getActiveSprint(spaceId: string): Promise<ApiResponse<Sprint>> {
+    return this.request<Sprint>(`/spaces/${spaceId}/sprints/active`);
+  }
+
+  async getSprintById(id: string): Promise<ApiResponse<Sprint>> {
+    return this.request<Sprint>(`/sprints/${id}`);
+  }
+
+  async updateSprint(
+    id: string,
+    data: Partial<CreateSprintData>
+  ): Promise<ApiResponse<Sprint>> {
+    return this.request<Sprint>(`/sprints/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateSprintStatus(
+    id: string,
+    status: "PLANNING" | "ACTIVE" | "COMPLETED"
+  ): Promise<ApiResponse<Sprint>> {
+    return this.request<Sprint>(`/sprints/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  async deleteSprint(id: string): Promise<ApiResponse<void>> {
+    return this.request<void>(`/sprints/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // Meeting endpoints (SCRUM spaces only)
+  // ═══════════════════════════════════════════════════════════
+
+  async createMeeting(
+    spaceId: string,
+    data: CreateMeetingData
+  ): Promise<ApiResponse<Meeting>> {
+    return this.request<Meeting>(`/spaces/${spaceId}/meetings`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getSpaceMeetings(spaceId: string): Promise<ApiResponse<Meeting[]>> {
+    return this.request<Meeting[]>(`/spaces/${spaceId}/meetings`);
+  }
+
+  async getMeetingById(id: string): Promise<ApiResponse<Meeting>> {
+    return this.request<Meeting>(`/meetings/${id}`);
+  }
+
+  async updateMeeting(
+    id: string,
+    data: Partial<CreateMeetingData>
+  ): Promise<ApiResponse<Meeting>> {
+    return this.request<Meeting>(`/meetings/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteMeeting(id: string): Promise<ApiResponse<void>> {
+    return this.request<void>(`/meetings/${id}`, {
+      method: "DELETE",
+    });
+  }
 }
 
 export const api = new ApiService();
-export type { User, CreateUserData, ApiResponse, LoginResponse, Space, CreateSpaceData, SpaceMember };
+export type {
+  User,
+  CreateUserData,
+  ApiResponse,
+  LoginResponse,
+  Space,
+  CreateSpaceData,
+  SpaceMember,
+  Invitation,
+  Sprint,
+  CreateSprintData,
+  Meeting,
+  MeetingType,
+  CreateMeetingData,
+};
