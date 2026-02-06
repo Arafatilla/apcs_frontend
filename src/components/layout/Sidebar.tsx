@@ -34,7 +34,11 @@ const Sidebar = () => {
             label: 'Manage created Workspaces',
             action: () => router.push('/superadmin/manage-workspaces')
         },
-        { icon: <Users size={20} />, label: 'Manage admins', action: () => { } },
+        {
+            icon: <Users size={20} />,
+            label: 'Manage users',
+            action: () => router.push('/superadmin/manage-users')
+        },
     ];
 
     return (
