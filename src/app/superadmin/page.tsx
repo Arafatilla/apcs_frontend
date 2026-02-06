@@ -4,10 +4,12 @@ import React from 'react';
 import Sidebar from '@/components/layout/Sidebar';
 import Header from '@/components/layout/Header';
 import WorkspaceCard from '@/components/dashboard/WorkspaceCard';
+import CreateWorkspaceModal from '@/components/modals/CreateWorkspaceModal';
 import { motion } from 'framer-motion';
 import { Plus, LayoutGrid } from 'lucide-react';
 
 const SuperAdminDashboard = () => {
+    const [isCreateWorkspaceModalOpen, setIsCreateWorkspaceModalOpen] = React.useState(false);
     const workspaces = [
         { name: 'MicroHack Core', members: 12, projects: 4, status: 'active' as const, lastActivity: '2 hours ago' },
         { name: 'Research Lab', members: 8, projects: 2, status: 'active' as const, lastActivity: '5 hours ago' },
@@ -59,6 +61,7 @@ const SuperAdminDashboard = () => {
                                 <motion.button
                                     whileHover={{ scale: 1.02 }}
                                     whileTap={{ scale: 0.98 }}
+                                    onClick={() => setIsCreateWorkspaceModalOpen(true)}
                                     className="flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-200 dark:shadow-indigo-900/20 transition-all"
                                 >
                                     <Plus size={18} />
@@ -83,6 +86,11 @@ const SuperAdminDashboard = () => {
                     </div>
                 </div>
             </main>
+
+            <CreateWorkspaceModal
+                isOpen={isCreateWorkspaceModalOpen}
+                onClose={() => setIsCreateWorkspaceModalOpen(false)}
+            />
         </div>
     );
 };

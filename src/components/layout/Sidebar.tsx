@@ -10,9 +10,11 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import CreateUserModal from '../modals/CreateUserModal';
+import CreateWorkspaceModal from '../modals/CreateWorkspaceModal';
 
 const Sidebar = () => {
     const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
+    const [isCreateWorkspaceModalOpen, setIsCreateWorkspaceModalOpen] = useState(false);
 
     const menuItems = [
         {
@@ -20,7 +22,11 @@ const Sidebar = () => {
             label: 'Create User',
             action: () => setIsCreateUserModalOpen(true)
         },
-        { icon: <PlusCircle size={20} />, label: 'Create Workspace', action: () => { } },
+        {
+            icon: <PlusCircle size={20} />,
+            label: 'Create Workspace',
+            action: () => setIsCreateWorkspaceModalOpen(true)
+        },
         { icon: <LayoutGrid size={20} />, label: 'Manage created Workspaces', action: () => { } },
         { icon: <Users size={20} />, label: 'Manage admins', action: () => { } },
     ];
@@ -75,6 +81,11 @@ const Sidebar = () => {
             <CreateUserModal
                 isOpen={isCreateUserModalOpen}
                 onClose={() => setIsCreateUserModalOpen(false)}
+            />
+
+            <CreateWorkspaceModal
+                isOpen={isCreateWorkspaceModalOpen}
+                onClose={() => setIsCreateWorkspaceModalOpen(false)}
             />
         </>
     );
