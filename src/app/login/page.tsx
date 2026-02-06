@@ -24,14 +24,8 @@ const LoginPage = () => {
             // Check the role after login and redirect
             const token = localStorage.getItem('accessToken');
             if (token) {
-                // Decode JWT to get role (simple decode, not verification)
-                const payload = JSON.parse(atob(token.split('.')[1]));
-                if (payload.email === 'apcsSuperAdmin@gmail.com') {
-                    router.push('/superadmin');
-                } else {
-                    // For ADMIN/USER, redirect to admin dashboard
-                    router.push('/admin');
-                }
+                // All users go to unified dashboard
+                router.push('/dashboard');
             }
         } catch (err) {
             // Sanitize error message - never expose password details
@@ -141,14 +135,14 @@ const LoginPage = () => {
                         </motion.button>
                     </form>
 
-                    {/* Back to SuperAdmin */}
+                    {/* Back to Dashboard */}
                     <div className="mt-6 text-center">
                         <button
-                            onClick={() => router.push('/superadmin')}
+                            onClick={() => router.push('/dashboard')}
                             className="inline-flex items-center gap-2 text-sm text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
                         >
                             <ArrowLeft size={16} />
-                            <span>Back to SuperAdmin Dashboard</span>
+                            <span>Back to Dashboard</span>
                         </button>
                     </div>
                 </div>

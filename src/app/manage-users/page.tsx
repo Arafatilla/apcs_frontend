@@ -2,33 +2,36 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import AdminSidebar from "@/components/layout/admin/AdminSidebar";
+import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import { motion } from "framer-motion";
 import {
   Trash2,
+  Shield,
   User as UserIcon,
   Plus,
   RefreshCw,
   AlertCircle,
-  Shield,
+  Crown,
 } from "lucide-react";
 import DeleteUserModal from "@/components/modals/DeleteUserModal";
 import CreateUserModal from "@/components/modals/CreateUserModal";
 import { useAuth } from "@/context/AuthContext";
 import { api, User } from "@/lib/api";
 
-const AdminManageUsersPage = () => {
+const ManageUsersPage = () => {
   const router = useRouter();
   const {
     user: currentUser,
     isAuthenticated,
     isLoading: authLoading,
+    isSuperAdmin,
   } = useAuth();
 
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState<"all" | "ADMIN" | "USER">("all");
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<{
@@ -42,9 +45,7 @@ const AdminManageUsersPage = () => {
     try {
       const response = await api.getUsers(1, 100);
       if (response.success && response.data) {
-        // Admin only sees USER role accounts (not ADMIN or SUPERADMIN)
-        const filteredUsers = response.data.filter((u) => u.role === "USER");
-        setUsers(filteredUsers);
+        setUsers(response.data);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch users");
@@ -54,18 +55,25 @@ const AdminManageUsersPage = () => {
   }, []);
 
   useEffect(() => {
-    if (!authLoading && currentUser) {
-      if (currentUser.role === "SUPERADMIN") {
-        router.push("/superadmin/manage-users");
-        return;
-      }
-      if (currentUser.role !== "ADMIN") {
-        router.push("/dashboard");
-        return;
-      }
+    // Only allow SUPERADMIN and ADMIN to access this page
+    if (
+      !authLoading &&
+      currentUser &&
+      !["SUPERADMIN", "ADMIN"].includes(currentUser.role)
+    ) {
+      router.push("/dashboard");
+      return;
+    }
+
+    // Fetch users when authenticated
+    if (!authLoading && isAuthenticated && currentUser) {
       fetchUsers();
     }
-  }, [authLoading, currentUser, router, fetchUsers]);
+  }, [authLoading, isAuthenticated, currentUser, router, fetchUsers]);
+
+  const filteredUsers = users.filter((user) =>
+    filter === "all" ? true : user.role === filter
+  );
 
   const handleDeleteClick = (user: User) => {
     setUserToDelete({ id: user.id, email: user.email });
@@ -97,6 +105,28 @@ const AdminManageUsersPage = () => {
     return email.substring(0, 2).toUpperCase();
   };
 
+  const getRoleIcon = (role: string) => {
+    switch (role) {
+      case "SUPERADMIN":
+        return <Crown size={14} className="text-amber-500 shrink-0" />;
+      case "ADMIN":
+        return <Shield size={14} className="text-indigo-500 shrink-0" />;
+      default:
+        return <UserIcon size={14} className="text-zinc-400 shrink-0" />;
+    }
+  };
+
+  const getRoleBadgeStyle = (role: string) => {
+    switch (role) {
+      case "SUPERADMIN":
+        return "bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400";
+      case "ADMIN":
+        return "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400";
+      default:
+        return "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400";
+    }
+  };
+
   if (authLoading || isLoading) {
     return (
       <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex items-center justify-center">
@@ -110,9 +140,12 @@ const AdminManageUsersPage = () => {
     );
   }
 
+  // Determine sidebar based on role
+  const SidebarComponent = isSuperAdmin ? Sidebar : AdminSidebar;
+
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex transition-colors duration-300">
-      <AdminSidebar />
+      <SidebarComponent />
 
       <main className="flex-1 ml-64 min-w-0">
         <Header />
@@ -123,10 +156,10 @@ const AdminManageUsersPage = () => {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
               <div>
                 <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
-                  Manage Team
+                  Manage Users
                 </h1>
                 <p className="text-zinc-500 dark:text-zinc-400 mt-1">
-                  Review and manage your team members.
+                  Review and manage platform members and administrators.
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -170,8 +203,58 @@ const AdminManageUsersPage = () => {
               </motion.div>
             )}
 
+            {/* Role Filter */}
+            <div className="flex mb-8">
+              <div className="bg-zinc-200/50 dark:bg-zinc-900/50 p-1.5 rounded-2xl flex relative border border-zinc-200 dark:border-zinc-800">
+                <motion.div
+                  className="absolute top-1.5 bottom-1.5 bg-white dark:bg-zinc-800 rounded-xl shadow-sm"
+                  initial={false}
+                  animate={{
+                    x:
+                      filter === "all"
+                        ? 0
+                        : filter === "ADMIN"
+                        ? "100%"
+                        : "200%",
+                    width: "calc(33.333% - 0.25rem)",
+                  }}
+                  transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                />
+                <button
+                  onClick={() => setFilter("all")}
+                  className={`relative z-10 px-6 py-2 text-sm font-bold transition-colors w-24 ${
+                    filter === "all"
+                      ? "text-indigo-600 dark:text-indigo-400"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  All
+                </button>
+                <button
+                  onClick={() => setFilter("ADMIN")}
+                  className={`relative z-10 px-6 py-2 text-sm font-bold transition-colors w-24 ${
+                    filter === "ADMIN"
+                      ? "text-indigo-600 dark:text-indigo-400"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  Admins
+                </button>
+                <button
+                  onClick={() => setFilter("USER")}
+                  className={`relative z-10 px-6 py-2 text-sm font-bold transition-colors w-24 ${
+                    filter === "USER"
+                      ? "text-indigo-600 dark:text-indigo-400"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  Users
+                </button>
+              </div>
+            </div>
+
             <div className="space-y-3">
-              {users.map((user) => (
+              {filteredUsers.map((user) => (
                 <motion.div
                   key={user.id}
                   layout
@@ -180,6 +263,7 @@ const AdminManageUsersPage = () => {
                   className="group bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all hover:shadow-lg hover:shadow-zinc-200/50 dark:hover:shadow-none"
                 >
                   <div className="flex items-center gap-4">
+                    {/* Profile Picture Placeholder */}
                     <div className="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold text-lg border border-indigo-100 dark:border-indigo-900/30 shrink-0">
                       {getInitials(user.name, user.email)}
                     </div>
@@ -189,16 +273,17 @@ const AdminManageUsersPage = () => {
                         <p className="text-base font-bold text-zinc-900 dark:text-zinc-100">
                           {user.name}
                         </p>
-                        <UserIcon
-                          size={14}
-                          className="text-zinc-400 shrink-0"
-                        />
+                        {getRoleIcon(user.role)}
                       </div>
                       <p className="text-sm text-zinc-500 dark:text-zinc-400 truncate">
                         {user.email}
                       </p>
                       <div className="flex items-center gap-2 mt-1">
-                        <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
+                        <span
+                          className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-md ${getRoleBadgeStyle(
+                            user.role
+                          )}`}
+                        >
                           {user.role}
                         </span>
                       </div>
@@ -206,20 +291,27 @@ const AdminManageUsersPage = () => {
                   </div>
 
                   <div className="flex items-center justify-end md:justify-center">
-                    <button
-                      onClick={() => handleDeleteClick(user)}
-                      className="p-3 text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-2xl transition-all"
-                    >
-                      <Trash2 size={22} />
-                    </button>
+                    {/* Don't allow deleting SUPERADMIN or self */}
+                    {user.role !== "SUPERADMIN" &&
+                      user.id !== currentUser?.id && (
+                        <button
+                          onClick={() => handleDeleteClick(user)}
+                          className="p-3 text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-2xl transition-all"
+                        >
+                          <Trash2 size={22} />
+                        </button>
+                      )}
                   </div>
                 </motion.div>
               ))}
 
-              {users.length === 0 && !isLoading && (
+              {filteredUsers.length === 0 && !isLoading && (
                 <div className="text-center py-20 bg-white dark:bg-zinc-900 rounded-[32px] border border-dashed border-zinc-200 dark:border-zinc-800">
                   <UserIcon size={48} className="mx-auto text-zinc-300 mb-4" />
-                  <p className="text-zinc-500">No team members found.</p>
+                  <p className="text-zinc-500">
+                    No {filter === "all" ? "users" : filter.toLowerCase() + "s"}{" "}
+                    found.
+                  </p>
                 </div>
               )}
             </div>
@@ -243,4 +335,4 @@ const AdminManageUsersPage = () => {
   );
 };
 
-export default AdminManageUsersPage;
+export default ManageUsersPage;
