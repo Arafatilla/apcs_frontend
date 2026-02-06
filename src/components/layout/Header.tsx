@@ -1,0 +1,59 @@
+'use client';
+
+import React from 'react';
+import { Bell, Search, Settings } from 'lucide-react';
+import { motion } from 'framer-motion';
+
+const Header = () => {
+    return (
+        <header className="h-20 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 sticky top-0 z-40 flex items-center justify-between px-8">
+            {/* Search Bar */}
+            <div className="relative w-96 hidden md:block">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
+                <input
+                    type="text"
+                    placeholder="Search workspaces..."
+                    className="w-full bg-zinc-100 dark:bg-zinc-900 border-none rounded-xl py-2.5 pl-10 pr-4 text-sm focus:ring-2 focus:ring-indigo-500 transition-all outline-none"
+                />
+            </div>
+
+            {/* Right Actions */}
+            <div className="flex items-center space-x-4">
+                <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-500 dark:text-zinc-400 relative"
+                >
+                    <Bell size={20} />
+                    <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-zinc-950"></span>
+                </motion.button>
+
+                <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-500 dark:text-zinc-400"
+                >
+                    <Settings size={20} />
+                </motion.button>
+
+                <div className="h-8 w-[1px] bg-zinc-200 dark:bg-zinc-800 mx-2"></div>
+
+                <div className="flex items-center space-x-3 cursor-pointer group">
+                    <div className="text-right hidden sm:block">
+                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-indigo-600 transition-colors">Arafatilla</p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Super Admin</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-zinc-200 dark:bg-zinc-800 overflow-hidden border border-zinc-200 dark:border-zinc-800">
+                        <img
+                            src="https://api.dicebear.com/7.x/avataaars/svg?seed=Arafatilla"
+                            alt="Avatar"
+                            className="w-full h-full object-cover"
+                        />
+                    </div>
+                </div>
+            </div>
+        </header>
+    );
+};
+
+export default Header;
