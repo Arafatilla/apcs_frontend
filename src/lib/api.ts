@@ -166,16 +166,28 @@ class ApiService {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      const url = `${API_BASE_URL}${endpoint}`;
+      const response = await fetch(url, {
         ...options,
         headers,
+        cache: "no-cache", // Prevent caching issues
       });
 
       // Check if response is JSON
       const contentType = response.headers.get("content-type");
       if (!contentType || !contentType.includes("application/json")) {
         const text = await response.text();
-        console.error("Non-JSON response:", text.substring(0, 200));
+        console.error("Non-JSON response from:", url);
+        console.error("Response:", text.substring(0, 200));
+        console.error("Status:", response.status);
+
+        // If it's a 404 HTML page, the route might not be registered
+        if (text.includes("Cannot GET")) {
+          throw new Error(
+            `API endpoint not found: ${endpoint}. The backend server may need to restart.`
+          );
+        }
+
         throw new Error(
           "Backend server not available. Make sure the server is running on port 3000."
         );
@@ -546,6 +558,100 @@ class ApiService {
     return this.request<void>(`/meetings/${id}`, {
       method: "DELETE",
     });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // Chat / Agent endpoints
+  // ═══════════════════════════════════════════════════════════
+
+  /**
+   * Send message to agent with streaming response
+   * Returns an async generator that yields response chunks
+   */
+  async *streamAgentMessage(
+    agentId: "workflow_agent" | "scrum_master_agent" | "administration_agent",
+    message: string,
+    sessionId: string,
+    context: {
+      user_id: string;
+      space_id: string;
+      sprint_id?: string | null;
+    }
+  ): AsyncGenerator<string, void, unknown> {
+    const AGENT_API_URL =
+      process.env.NEXT_PUBLIC_AGENT_API_URL || "http://localhost:8000";
+
+    try {
+      const response = await fetch(`${AGENT_API_URL}/v1/runs/stream`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message,
+          session_id: sessionId,
+          context,
+          stream: true,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Agent API error: ${response.status}`);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error("No response body");
+      }
+
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            const data = line.slice(6);
+            if (data === "[DONE]") return;
+
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.content) {
+                yield parsed.content;
+              }
+            } catch {
+              // Skip invalid JSON
+              continue;
+            }
+          }
+        }
+      }
+    } catch (error) {
+      if (error instanceof Error) {
+        throw error;
+      }
+      throw new Error("Failed to communicate with agent");
+    }
+  }
+
+  /**
+   * Get current session data
+   */
+  async getSession(): Promise<
+    ApiResponse<{
+      userId: string;
+      spaceId: string | null;
+      sprintId: string | null;
+      id: string;
+    }>
+  > {
+    return this.request("/session");
   }
 }
 

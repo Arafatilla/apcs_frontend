@@ -32,6 +32,7 @@ import { api, Space, SpaceMember, Sprint, Meeting, User } from "@/lib/api";
 import Header from "@/components/layout/Header";
 import KanbanBoard from "@/components/workspace/KanbanBoard";
 import ProductBacklog from "@/components/workspace/ProductBacklog";
+import ChatWidget from "@/components/workspace/ChatWidget";
 
 interface WorkspaceDetailViewProps {
   workspaceId: string;
@@ -56,6 +57,11 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
   const [activeTab, setActiveTab] = useState<
     "board" | "backlog" | "members" | "sprints" | "meetings" | null
   >(null);
+
+  // Session state for chatbot
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [sessionSpaceId, setSessionSpaceId] = useState<string | null>(null);
+  const [sessionSprintId, setSessionSprintId] = useState<string | null>(null);
 
   // Sprint creation state
   const [showCreateSprint, setShowCreateSprint] = useState(false);
@@ -95,6 +101,69 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
       if (membersRes.success && membersRes.data) {
         setMembers(membersRes.data);
       }
+
+      // Fetch and update session data for chatbot (non-blocking, silent)
+      // Run in background without blocking page load
+      api
+        .getSession()
+        .then(async (sessionRes) => {
+          if (sessionRes.success && sessionRes.data) {
+            setSessionId(sessionRes.data.id);
+            setSessionSpaceId(sessionRes.data.spaceId);
+            setSessionSprintId(sessionRes.data.sprintId);
+
+            // If user opened a different workspace, update their session
+            if (sessionRes.data.spaceId !== workspaceId) {
+              try {
+                await fetch(
+                  `${
+                    process.env.NEXT_PUBLIC_API_URL ||
+                    "http://localhost:3000/api"
+                  }/session/workspace`,
+                  {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      Authorization: `Bearer ${localStorage.getItem(
+                        "accessToken"
+                      )}`,
+                    },
+                    body: JSON.stringify({ spaceId: workspaceId }),
+                  }
+                );
+                setSessionSpaceId(workspaceId);
+              } catch {
+                // Ignore if session update fails
+              }
+            }
+          } else {
+            // No session exists - try to create one by setting workspace
+            try {
+              await fetch(
+                `${
+                  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api"
+                }/session/workspace`,
+                {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${localStorage.getItem(
+                      "accessToken"
+                    )}`,
+                  },
+                  body: JSON.stringify({ spaceId: workspaceId }),
+                }
+              );
+              setSessionSpaceId(workspaceId);
+            } catch {
+              // Ignore if session creation fails
+            }
+          }
+        })
+        .catch(() => {
+          // Session fetch failed silently - chatbot will work without session
+          setSessionSpaceId(workspaceId);
+        });
 
       // Fetch sprints and meetings for SCRUM spaces
       if (spaceRes.data?.methodology === "SCRUM") {
@@ -1128,6 +1197,27 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
             </div>
           </div>
         </div>
+
+        {/* AI Chatbot Widget */}
+        {currentUser &&
+          workspace &&
+          (() => {
+            console.log("Passing to ChatWidget - currentUser:", currentUser);
+            console.log(
+              "Passing to ChatWidget - currentUser.id:",
+              currentUser.id
+            );
+            return (
+              <ChatWidget
+                workspaceId={workspaceId}
+                userId={currentUser.id || currentUser.email || "unknown"}
+                workspaceName={workspace.name}
+                sessionId={sessionId || undefined}
+                spaceId={sessionSpaceId || workspaceId}
+                sprintId={sessionSprintId}
+              />
+            );
+          })()}
       </main>
     </div>
   );
