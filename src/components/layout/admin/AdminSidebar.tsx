@@ -34,21 +34,25 @@ const AdminSidebar = () => {
       icon: <UserPlus size={20} />,
       label: "Create User",
       action: () => setIsCreateUserModalOpen(true),
+      roles: ['ADMIN'] // Only ADMIN can create users (SUPERADMIN uses different sidebar)
     },
     {
       icon: <PlusCircle size={20} />,
       label: "Create Workspace",
       action: () => setIsCreateWorkspaceModalOpen(true),
+      roles: ['ADMIN'] // ADMIN can create workspaces
     },
     {
       icon: <LayoutGrid size={20} />,
       label: "Manage Workspaces",
-      action: () => router.push("/admin/manage-workspaces"),
+      action: () => router.push("/manage-workspaces"),
+      roles: ['ADMIN'] // ADMIN can manage workspaces
     },
     {
       icon: <Users size={20} />,
       label: "Manage Users",
-      action: () => router.push("/admin/manage-users"),
+      action: () => router.push("/manage-users"),
+      roles: ['ADMIN'] // ADMIN can manage users
     },
     {
       icon: <MessageSquare size={20} />,
@@ -57,12 +61,17 @@ const AdminSidebar = () => {
     },
   ];
 
+  // Filter menu items based on user role
+  const visibleMenuItems = menuItems.filter(item =>
+    item.roles.includes(user?.role || 'USER')
+  );
+
   return (
     <>
       <aside className="fixed left-0 top-0 h-screen w-64 bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col p-6 z-50">
         <div
           className="flex items-center mb-10 cursor-pointer hover:opacity-80 transition-opacity"
-          onClick={() => router.push("/admin")}
+          onClick={() => router.push("/dashboard")}
         >
           <div className="w-12 h-12 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-lg ring-4 ring-indigo-100 dark:ring-indigo-900/30">
             {user?.name ? getInitials(user.name) : "A"}
@@ -76,7 +85,7 @@ const AdminSidebar = () => {
         </div>
 
         <nav className="flex-1 space-y-2">
-          {menuItems.map((item, index) => (
+          {visibleMenuItems.map((item, index) => (
             <motion.button
               key={index}
               onClick={item.action}

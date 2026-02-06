@@ -67,8 +67,7 @@ const WorkspaceCard: React.FC<WorkspaceCardProps> = ({
   };
 
   const handleViewDetails = () => {
-    const basePath = user?.role === "SUPERADMIN" ? "/superadmin" : "/admin";
-    router.push(`${basePath}/workspace/${workspace.id}`);
+    router.push(`/workspace/${workspace.id}`);
   };
 
   // Calculate time ago

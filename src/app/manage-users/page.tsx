@@ -55,7 +55,7 @@ const ManageUsersPage = () => {
   }, []);
 
   useEffect(() => {
-    // Only redirect non-admin/non-superadmin users
+    // Only allow SUPERADMIN and ADMIN to access this page
     if (
       !authLoading &&
       currentUser &&
@@ -65,8 +65,8 @@ const ManageUsersPage = () => {
       return;
     }
 
-    // Fetch users when authenticated (SuperAdmin is always authenticated)
-    if (!authLoading && isAuthenticated) {
+    // Fetch users when authenticated
+    if (!authLoading && isAuthenticated && currentUser) {
       fetchUsers();
     }
   }, [authLoading, isAuthenticated, currentUser, router, fetchUsers]);
@@ -140,9 +140,12 @@ const ManageUsersPage = () => {
     );
   }
 
+  // Determine sidebar based on role
+  const SidebarComponent = isSuperAdmin ? Sidebar : AdminSidebar;
+
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex transition-colors duration-300">
-      <Sidebar />
+      <SidebarComponent />
 
       <main className="flex-1 ml-64 min-w-0">
         <Header />

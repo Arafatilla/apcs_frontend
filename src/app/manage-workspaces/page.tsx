@@ -1,7 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from "next/navigation";
+import { useAuth } from '@/context/AuthContext';
 import Sidebar from '@/components/layout/Sidebar';
+import AdminSidebar from '@/components/layout/admin/AdminSidebar';
 import Header from '@/components/layout/Header';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Edit2, Trash2, Mail, Briefcase, Users, Loader2, AlertCircle, RefreshCw, Plus } from 'lucide-react';
@@ -16,6 +19,12 @@ interface SpaceWithMembers extends Space {
 }
 
 const ManageWorkspacesPage = () => {
+    const router = useRouter();
+    const { user, isLoading: authLoading } = useAuth();
+    const isSuperAdmin = user?.role === "SUPERADMIN";
+    const isAdmin = user?.role === "ADMIN";
+    const SidebarComponent = isSuperAdmin ? Sidebar : AdminSidebar;
+    
     const [workspaces, setWorkspaces] = useState<SpaceWithMembers[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState('');
@@ -26,8 +35,16 @@ const ManageWorkspacesPage = () => {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
     useEffect(() => {
-        fetchWorkspaces();
-    }, []);
+        // Only allow SUPERADMIN and ADMIN
+        if (!authLoading && user && !["SUPERADMIN", "ADMIN"].includes(user.role)) {
+            router.push("/dashboard");
+            return;
+        }
+
+        if (!authLoading && user && (isSuperAdmin || isAdmin)) {
+            fetchWorkspaces();
+        }
+    }, [authLoading, user, isSuperAdmin, isAdmin, router]);
 
     const fetchWorkspaces = async () => {
         setIsLoading(true);
@@ -114,7 +131,7 @@ const ManageWorkspacesPage = () => {
 
     return (
         <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex transition-colors duration-300">
-            <Sidebar />
+            <SidebarComponent />
 
             <main className="flex-1 ml-64 min-w-0">
                 <Header />
