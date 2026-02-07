@@ -17,13 +17,14 @@ const LoginPage = () => {
     // Redirect if already logged in
     useEffect(() => {
         if (!isLoading && isAuthenticated && user) {
-            if (isSuperAdmin) {
-                router.push('/superadmin');
-            } else {
+
+                router.push('/dashboard');
                 // ADMIN and USER both go to admin dashboard
-                router.push('/admin');
-            }
+        }else {
+            router.push("/login");
         }
+              
+        
     }, [isLoading, isAuthenticated, user, isSuperAdmin, router]);
 
     const handleSubmit = async (e: React.FormEvent) => {

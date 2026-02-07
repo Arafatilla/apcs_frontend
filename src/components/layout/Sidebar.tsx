@@ -13,13 +13,14 @@ import {
     MessageSquare
 } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import CreateUserModal from '../modals/CreateUserModal';
 import CreateWorkspaceModal from '../modals/CreateWorkspaceModal';
 import { useAuth } from '@/context/AuthContext';
 
 const Sidebar = () => {
     const router = useRouter();
+    const pathname = usePathname();
     const { user, logout, isAuthenticated, isSuperAdmin } = useAuth();
     const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
     const [isCreateWorkspaceModalOpen, setIsCreateWorkspaceModalOpen] = useState(false);
@@ -66,31 +67,36 @@ const Sidebar = () => {
             icon: <UserPlus size={20} />,
             label: 'Create User',
             action: () => setIsCreateUserModalOpen(true),
-            roles: ['SUPERADMIN'] // Only SUPERADMIN can create users
+            roles: ['SUPERADMIN'], // Only SUPERADMIN can create users
+            path: null
         },
         {
             icon: <PlusCircle size={20} />,
             label: 'Create Workspace',
             action: () => setIsCreateWorkspaceModalOpen(true),
-            roles: ['SUPERADMIN', 'ADMIN'] // SUPERADMIN and ADMIN can create workspaces
+            roles: ['SUPERADMIN', 'ADMIN'], // SUPERADMIN and ADMIN can create workspaces
+            path: null
         },
         {
             icon: <LayoutGrid size={20} />,
             label: 'Manage created Workspaces',
             action: () => router.push('/manage-workspaces'),
-            roles: ['SUPERADMIN', 'ADMIN'] // SUPERADMIN and ADMIN can manage
+            roles: ['SUPERADMIN', 'ADMIN'], // SUPERADMIN and ADMIN can manage
+            path: '/manage-workspaces'
         },
         {
             icon: <Users size={20} />,
             label: 'Manage users',
             action: () => router.push('/manage-users'),
-            roles: ['SUPERADMIN', 'ADMIN'] // SUPERADMIN and ADMIN can manage users
+            roles: ['SUPERADMIN', 'ADMIN'], // SUPERADMIN and ADMIN can manage users
+            path: '/manage-users'
         },
         {
             icon: <MessageSquare size={20} />,
             label: 'Chat Room',
             action: () => router.push('/chatroom'),
-            roles: ['SUPERADMIN', 'ADMIN', 'USER'] // All roles can access chat
+            roles: ['SUPERADMIN', 'ADMIN', 'USER'], // All roles can access chat
+            path: '/chatroom'
         },
     ];
 
@@ -125,37 +131,42 @@ const Sidebar = () => {
 
                 {/* Navigation Groups */}
                 <nav className="flex-1 space-y-2">
-                    {visibleMenuItems.map((item, index) => (
-                        <motion.button
-                            key={index}
-                            onClick={item.action}
-                            whileHover={{ x: 5 }}
-                            whileTap={{ scale: 0.98 }}
-                            className="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors duration-200 group text-left"
-                        >
-                            <span className="text-zinc-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                                {item.icon}
-                            </span>
-                            <span className="text-sm font-medium group-hover:text-zinc-900 dark:group-hover:text-zinc-100 transition-colors">
-                                {item.label}
-                            </span>
-                        </motion.button>
-                    ))}
+                    {visibleMenuItems.map((item, index) => {
+                        const isActive = item.path && pathname === item.path;
+                        return (
+                            <motion.button
+                                key={index}
+                                onClick={item.action}
+                                whileHover={{ x: 5 }}
+                                whileTap={{ scale: 0.98 }}
+                                className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-colors duration-200 group text-left ${
+                                    isActive 
+                                        ? 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400' 
+                                        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                                }`}
+                            >
+                                <span className={`transition-colors ${
+                                    isActive
+                                        ? 'text-indigo-600 dark:text-indigo-400'
+                                        : 'text-zinc-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
+                                }`}>
+                                    {item.icon}
+                                </span>
+                                <span className={`text-sm font-medium transition-colors ${
+                                    isActive
+                                        ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
+                                        : 'group-hover:text-zinc-900 dark:group-hover:text-zinc-100'
+                                }`}>
+                                    {item.label}
+                                </span>
+                            </motion.button>
+                        );
+                    })}
                 </nav>
 
                 {/* Footer Actions */}
                 <div className="mt-auto pt-6 border-t border-zinc-100 dark:border-zinc-900 space-y-3">
-                    {/* SuperAdmin is always logged in - just show status */}
-                    {isSuperAdmin ? (
-                        <div className="text-center py-2">
-                            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/20 rounded-full">
-                                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                                <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
-                                    SuperAdmin Active
-                                </p>
-                            </div>
-                        </div>
-                    ) : isAuthenticated ? (
+                    {isAuthenticated ? (
                         <motion.button
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}

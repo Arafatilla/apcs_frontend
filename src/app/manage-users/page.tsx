@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
+import AdminSidebar from "@/components/layout/admin/AdminSidebar";
 import Header from "@/components/layout/Header";
 import { motion } from "framer-motion";
 import {

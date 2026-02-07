@@ -95,13 +95,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const logout = async () => {
         try {
+            // Call backend logout first (while token is still available)
             await api.logout();
         } catch (error) {
             console.error('Logout error:', error);
         } finally {
+            // Always clear local state and tokens, even if API call fails
+            setUser(null);
             localStorage.removeItem('accessToken');
             localStorage.removeItem('refreshToken');
-            setUser(null);
         }
     };
 

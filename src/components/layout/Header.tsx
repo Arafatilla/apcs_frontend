@@ -5,7 +5,11 @@ import { Bell, Search, Settings, Crown, Shield, User } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 
-const Header = () => {
+interface HeaderProps {
+  showSearch?: boolean;
+}
+
+const Header = ({ showSearch = false }: HeaderProps) => {
   const { user } = useAuth();
 
   const getInitials = (name: string, email: string) => {
@@ -34,20 +38,22 @@ const Header = () => {
   return (
     <header className="h-20 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 sticky top-0 z-40 flex items-center justify-between px-8">
       {/* Search Bar */}
-      <div className="relative w-96 hidden md:block">
-        <Search
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
-          size={18}
-        />
-        <input
-          type="text"
-          placeholder="Search workspaces..."
-          className="w-full bg-zinc-100 dark:bg-zinc-900 border-none rounded-xl py-2.5 pl-10 pr-4 text-sm focus:ring-2 focus:ring-indigo-500 transition-all outline-none"
-        />
-      </div>
+      {showSearch && (
+        <div className="relative w-96 hidden md:block">
+          <Search
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
+            size={18}
+          />
+          <input
+            type="text"
+            placeholder="Search workspaces..."
+            className="w-full bg-zinc-100 dark:bg-zinc-900 border-none rounded-xl py-2.5 pl-10 pr-4 text-sm focus:ring-2 focus:ring-indigo-500 transition-all outline-none"
+          />
+        </div>
+      )}
 
       {/* Right Actions */}
-      <div className="flex items-center space-x-4">
+      <div className={`flex items-center space-x-4 ${!showSearch ? 'ml-auto' : ''}`}>
         <motion.button
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
