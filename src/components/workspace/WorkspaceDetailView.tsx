@@ -1552,8 +1552,8 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                                 if (selectedFolderId) {
                                   const res = await api.uploadDocument(
                                     workspaceId,
-                                    selectedFolderId,
-                                    file
+                                    file,
+                                    { parentId: selectedFolderId }
                                   );
                                   if (res.success && res.data)
                                     setDocuments((prev) => [...prev, res.data!]);
@@ -1816,8 +1816,6 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                                       setDeletingDocId(doc.id);
                                       try {
                                         await api.deleteDocument(
-                                          workspaceId,
-                                          selectedFolderId,
                                           doc.id
                                         );
                                         setDocuments((prev) => prev.filter((d) => d.id !== doc.id));

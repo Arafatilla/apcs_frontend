@@ -3,7 +3,7 @@
  */
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -272,6 +272,7 @@ export interface Document {
 export interface CreateFolderData {
   name: string;
   parentId?: string | null;
+  visibility?: DocumentVisibility;
 }
 
 /** Workspace folder/root documents (.doc, Google Doc link) */
@@ -346,6 +347,8 @@ class ApiService {
         headers,
         cache: "no-cache", // Prevent caching issues
       });
+      console.debug("API Request:", options.method || "GET", url);
+      console.log("response", response);
 
       // Check if response is JSON
       const contentType = response.headers.get("content-type");
@@ -363,7 +366,7 @@ class ApiService {
         }
 
         throw new Error(
-          "Backend server not available. Make sure the server is running on port 3000."
+          "Backend server not available. Make sure the server is running on port 3001."
         );
       }
 
@@ -377,7 +380,7 @@ class ApiService {
     } catch (error) {
       if (error instanceof TypeError && error.message.includes("fetch")) {
         throw new Error(
-          "Cannot connect to backend server. Make sure it is running on http://localhost:3000"
+          "Cannot connect to backend server. Make sure it is running on http://localhost:3001"
         );
       }
       if (error instanceof Error) {
@@ -1078,7 +1081,7 @@ class ApiService {
    * Returns an async generator that yields response chunks
    */
   async *streamAgentMessage(
-    agentId: "workflow_agent" | "scrum_master_agent" | "administration_agent",
+    agentId: "workflow_agent" | "scrum_master_agent" | "administration_agent" | "orchestrator",
     message: string,
     sessionId: string,
     context: {
@@ -1091,12 +1094,13 @@ class ApiService {
       process.env.NEXT_PUBLIC_AGENT_API_URL || "http://localhost:8000";
 
     try {
-      const response = await fetch(`${AGENT_API_URL}/v1/runs/stream`, {
+      const response = await fetch(`${AGENT_API_URL}/v1/agents/message`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          agent_id: agentId,
           message,
           session_id: sessionId,
           context,
@@ -1154,11 +1158,11 @@ class ApiService {
   // ═══════════════════════════════════════════════════════════════
 
   // Create folder
-  async createFolder(spaceId: string, data: CreateDocumentData): Promise<ApiResponse<Document>> {
+  async createFolder(spaceId: string, data: CreateFolderData): Promise<ApiResponse<Document>> {
     const response = await fetch(`${API_BASE_URL}/spaces/${spaceId}/documents`, {
       method: "POST",
       headers: this.getHeaders(),
-      body: JSON.stringify(data)
+      body: JSON.stringify({ ...data, type: DocumentType.FOLDER })
     });
     return response.json();
   }

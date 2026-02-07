@@ -191,7 +191,7 @@ const Dashboard = () => {
       <CreateWorkspaceModal
         isOpen={isCreateWorkspaceModalOpen}
         onClose={() => setIsCreateWorkspaceModalOpen(false)}
-        onWorkspaceCreated={handleWorkspaceCreated}
+        onSuccess={handleWorkspaceCreated}
       />
     </div>
   );

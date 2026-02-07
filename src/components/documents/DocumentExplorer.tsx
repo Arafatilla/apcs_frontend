@@ -98,7 +98,6 @@ export default function DocumentExplorer({ spaceId, currentUserId }: DocumentExp
     try {
       const response = await api.createFolder(spaceId, {
         name,
-        type: DocumentType.FOLDER,
         parentId: currentFolder?.id,
         visibility: DocumentVisibility.PUBLIC
       });

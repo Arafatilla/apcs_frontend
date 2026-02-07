@@ -308,6 +308,7 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({ isOpen, onC
                                                 <button
                                                     type="button"
                                                     onClick={() => handleRemoveMember(member.userId)}
+                                                    aria-label="Remove member"
                                                     className="p-2 rounded-xl text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
                                                 >
                                                     <Trash2 size={18} />

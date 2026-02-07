@@ -7,7 +7,7 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   timestamp: string;
-  agentType?: "workflow" | "scrum_master" | "administration";
+  agentType?: "workflow" | "scrum_master" | "administration" | "orchestrator";
 }
 
 export interface ChatSession {
@@ -102,7 +102,7 @@ export function createUserMessage(content: string): ChatMessage {
  */
 export function createAssistantMessage(
   content: string,
-  agentType: "workflow" | "scrum_master" | "administration"
+  agentType: "workflow" | "scrum_master" | "administration" | "orchestrator"
 ): ChatMessage {
   return {
     id: generateMessageId(),
@@ -140,12 +140,13 @@ export function formatMessageTime(timestamp: string): string {
  * Get agent display name
  */
 export function getAgentDisplayName(
-  agentType: "workflow" | "scrum_master" | "administration"
+  agentType: "workflow" | "scrum_master" | "administration" | "orchestrator"
 ): string {
   const names = {
     workflow: "Workflow Agent",
     scrum_master: "Scrum Master",
     administration: "Admin Agent",
+    orchestrator: "AI Assistant",
   };
   return names[agentType];
 }
@@ -154,12 +155,13 @@ export function getAgentDisplayName(
  * Get agent color theme
  */
 export function getAgentColor(
-  agentType: "workflow" | "scrum_master" | "administration"
+  agentType: "workflow" | "scrum_master" | "administration" | "orchestrator"
 ): string {
   const colors = {
     workflow: "indigo",
     scrum_master: "blue",
     administration: "purple",
+    orchestrator: "emerald",
   };
   return colors[agentType];
 }
@@ -169,7 +171,7 @@ export function getAgentColor(
 // ═══════════════════════════════════════════════════════════════
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
 
 export interface RoomUser {
   id: string;
