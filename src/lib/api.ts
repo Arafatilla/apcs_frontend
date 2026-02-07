@@ -3,7 +3,7 @@
  */
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -418,7 +418,7 @@ class ApiService {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "An error occurred");
+        throw new Error(data.message || data.error || "An error occurred");
       }
 
       return data;
@@ -491,10 +491,10 @@ class ApiService {
       data: response.data?.users || [],
       pagination: response.data
         ? {
-            total: response.data.total,
-            page: response.data.page,
-            totalPages: response.data.totalPages,
-          }
+          total: response.data.total,
+          page: response.data.page,
+          totalPages: response.data.totalPages,
+        }
         : undefined,
     };
   }
@@ -677,10 +677,10 @@ class ApiService {
       data: response.data?.spaces || [],
       pagination: response.data
         ? {
-            total: response.data.total,
-            page: response.data.page,
-            totalPages: response.data.totalPages,
-          }
+          total: response.data.total,
+          page: response.data.page,
+          totalPages: response.data.totalPages,
+        }
         : undefined,
     };
   }
@@ -1343,6 +1343,16 @@ class ApiService {
       body: JSON.stringify(data),
     });
   }
+  // ═══════════════════════════════════════════════════════════════
+  // Document Review Workflow endpoints
+  // ═══════════════════════════════════════════════════════════════
+
+  async createWorkflow(data: CreateWorkflowData): Promise<ApiResponse<DocumentReviewWorkflow>> {
+    return this.request<DocumentReviewWorkflow>('/workflows', {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
 
   /**
    * Get all notifications for the authenticated user
@@ -1495,6 +1505,53 @@ export interface UpdateDocumentData {
 }
 
 export const api = new ApiService();
+
+// Workflow Types
+export interface DocumentReviewWorkflow {
+  id: string;
+  title: string;
+  description?: string;
+  documentUrl: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  status: string; // derived from reviewers
+  reviewers: DocumentReviewer[];
+  creator?: User;
+}
+
+export interface DocumentReviewer {
+  id: string;
+  workflowId: string;
+  reviewerId: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  viewedAt?: string;
+  reviewedAt?: string;
+  reviewer?: User;
+}
+
+export interface ReviewComment {
+  id: string;
+  content: string;
+  authorId: string;
+  parentId?: string;
+  createdAt: string;
+  author?: User;
+}
+
+export interface CreateWorkflowData {
+  title: string;
+  description?: string;
+  documentUrl: string; // The URL returned from file upload
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  reviewerIds: string[];
+}
+
 export type {
   User,
   CreateUserData,
