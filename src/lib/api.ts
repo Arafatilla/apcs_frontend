@@ -669,7 +669,15 @@ class ApiService {
     return this.request<Folder[]>(`/spaces/${spaceId}/folders`);
   }
 
-
+  async createFolder(
+    spaceId: string,
+    data: CreateFolderData
+  ): Promise<ApiResponse<Folder>> {
+    return this.request<Folder>(`/spaces/${spaceId}/folders`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
 
   async deleteFolder(
     spaceId: string,
@@ -693,6 +701,39 @@ class ApiService {
     );
   }
 
+  /**
+   * Upload a file (multipart) into a folder in the workspace.
+   */
+  async uploadDocument(
+    spaceId: string,
+    folderId: string,
+    file: File
+  ): Promise<ApiResponse<Document>> {
+    const token = this.getToken();
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const headers: HeadersInit = {};
+    if (token) {
+      (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
+    }
+
+    const url = `${API_BASE_URL}/spaces/${spaceId}/folders/${folderId}/documents/upload`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+
+    const contentType = response.headers.get("content-type");
+    if (!contentType?.includes("application/json")) {
+      const text = await response.text();
+      throw new Error(text || "Upload failed");
+    }
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Upload failed");
+    return data;
+  }
 
   /**
    * Create a new document (e.g. .doc) in a folder with optional initial content.
@@ -711,7 +752,16 @@ class ApiService {
     );
   }
 
- 
+  async deleteDocument(
+    spaceId: string,
+    folderId: string,
+    documentId: string
+  ): Promise<ApiResponse<void>> {
+    return this.request<void>(
+      `/spaces/${spaceId}/folders/${folderId}/documents/${documentId}`,
+      { method: "DELETE" }
+    );
+  }
 
   // ═══════════════════════════════════════════════════════════
   // Root-level documents (no folder selected = root)
@@ -1082,7 +1132,7 @@ class ApiService {
    * Returns an async generator that yields response chunks
    */
   async *streamAgentMessage(
-    agentId: "orchestrator" | "workflow_agent" | "scrum_master_agent" | "administration_agent",
+    agentId: "workflow_agent" | "scrum_master_agent" | "administration_agent",
     message: string,
     sessionId: string,
     context: {
@@ -1092,29 +1142,21 @@ class ApiService {
     }
   ): AsyncGenerator<string, void, unknown> {
     const AGENT_API_URL =
-      process.env.NEXT_PUBLIC_AGENT_API_URL || "http://localhost:7777";
+      process.env.NEXT_PUBLIC_AGENT_API_URL || "http://localhost:8000";
 
     try {
-      console.log("Sending message to agent:", {
-        agentId,
-        message,
-        sessionId,
-        context,
-      });
-      const response = await fetch(`${AGENT_API_URL}/v1/agents/message`, {
+      const response = await fetch(`${AGENT_API_URL}/v1/runs/stream`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          agent_id: agentId,
           message,
           session_id: sessionId,
           context,
           stream: true,
         }),
       });
-      console.log("Agent response status:", response);
 
       if (!response.ok) {
         throw new Error(`Agent API error: ${response.status}`);
@@ -1161,22 +1203,6 @@ class ApiService {
     }
   }
 
-  /**
-   * Get current session data
-   */
-  async getSession(): Promise<  ApiResponse<{
-    userId: string;
-    spaceId: string | null;
-    sprintId: string | null;
-    id: string;
-  }>
-> {
-  return this.request("/session");
-}
-
-
-
- 
   // ═══════════════════════════════════════════════════════════════
   // Document Management Methods
   // ═══════════════════════════════════════════════════════════════
