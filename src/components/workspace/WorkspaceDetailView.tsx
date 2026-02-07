@@ -33,6 +33,8 @@ import Header from "@/components/layout/Header";
 import KanbanBoard from "@/components/workspace/KanbanBoard";
 import ProductBacklog from "@/components/workspace/ProductBacklog";
 import ChatWidget from "@/components/workspace/ChatWidget";
+import { DocumentWorkflowView } from "@/components/workflow";
+import { FileCheck } from "lucide-react";
 
 interface WorkspaceDetailViewProps {
   workspaceId: string;
@@ -55,7 +57,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<
-    "board" | "backlog" | "members" | "sprints" | "meetings" | null
+    "board" | "backlog" | "members" | "sprints" | "meetings" | "workflow" | null
   >(null);
 
   // Session state for chatbot
@@ -672,6 +674,18 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                   </button>
                 </>
               )}
+              <button
+                onClick={() => setActiveTab("workflow")}
+                className={`px-5 py-2 rounded-xl text-sm font-bold transition-colors ${
+                  activeTab === "workflow"
+                    ? "bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                    : "text-zinc-500 hover:text-zinc-700"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <FileCheck size={16} /> Workflow
+                </span>
+              </button>
             </div>
 
             {/* Tab Content */}
@@ -1192,6 +1206,23 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                       ))}
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* Workflow Tab */}
+              {activeTab === "workflow" && currentUser && (
+                <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-6 min-h-[600px]">
+                  <DocumentWorkflowView
+                    spaceId={workspaceId}
+                    currentUserId={currentUser.id}
+                    currentUserName={currentUser.name}
+                    members={members.map((m) => ({
+                      id: m.user?.id || m.userId,
+                      name: m.user?.name || "Unknown",
+                      email: m.user?.email,
+                    }))}
+                    isOwner={workspace?.ownerId === currentUser.id}
+                  />
                 </div>
               )}
             </div>
