@@ -9,31 +9,22 @@ import {
   MoreHorizontal,
   X,
   Hash,
-  User,
   Edit3,
   AlertCircle,
   Check,
-  ChevronDown,
   Target,
   Play,
   Clock,
   CheckCircle,
+  Loader2,
 } from "lucide-react";
 import type { SpaceMember, Sprint } from "@/lib/api";
 import {
-  BoardState,
-  BoardColumn,
-  BoardCard,
-  loadBoard,
-  saveBoard,
-  addCard,
-  removeCard,
-  moveCard,
-  updateCard,
-  addColumn,
-  removeColumn,
-  renameColumn,
-} from "@/lib/kanban";
+  api,
+  type ApiBoardResponse,
+  type ApiBoardColumn,
+  type ApiBoardCard,
+} from "@/lib/api";
 
 // ═══════════════════════════════════════════════════════════════
 // Props
@@ -84,8 +75,20 @@ const COLUMN_COLORS: Record<
   },
 };
 
+const COLUMN_NAME_TO_COLOR: Record<string, string> = {
+  Backlog: "zinc",
+  "To Do": "amber",
+  "In Progress": "blue",
+  "In Review": "purple",
+  Done: "emerald",
+};
+
 function getColors(color: string) {
   return COLUMN_COLORS[color] || COLUMN_COLORS.zinc;
+}
+
+function columnColor(col: ApiBoardColumn): string {
+  return COLUMN_NAME_TO_COLOR[col.name] || "zinc";
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -110,19 +113,31 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   const boardKey = methodology === "SCRUM" ? selectedSprintId : null;
 
-  const [board, setBoard] = useState<BoardState>(() =>
-    loadBoard(spaceId, boardKey)
-  );
+  const [board, setBoard] = useState<ApiBoardResponse>({
+    columns: [],
+    nextSequence: 0,
+  });
+  const [boardLoading, setBoardLoading] = useState(true);
+  const [boardError, setBoardError] = useState<string | null>(null);
 
-  // Reload board when sprint changes
-  useEffect(() => {
-    setBoard(loadBoard(spaceId, boardKey));
+  const fetchBoard = useCallback(async () => {
+    setBoardLoading(true);
+    setBoardError(null);
+    try {
+      const res = await api.getBoard(spaceId, boardKey);
+      if (res.success && res.data) setBoard(res.data);
+      else setBoard({ columns: [], nextSequence: 0 });
+    } catch {
+      setBoardError("Failed to load board");
+      setBoard({ columns: [], nextSequence: 0 });
+    } finally {
+      setBoardLoading(false);
+    }
   }, [spaceId, boardKey]);
 
-  // Persist on change
   useEffect(() => {
-    saveBoard(spaceId, board, boardKey);
-  }, [board, spaceId, boardKey]);
+    fetchBoard();
+  }, [fetchBoard]);
 
   // Drag state
   const [dragCardId, setDragCardId] = useState<string | null>(null);
@@ -139,7 +154,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
   // Edit card state
   const [editingCard, setEditingCard] = useState<{
     columnId: string;
-    card: BoardCard;
+    card: ApiBoardCard;
   } | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDesc, setEditDesc] = useState("");
@@ -163,44 +178,84 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   // ─── Handlers ────────────────────────────────────────────
 
-  const handleAddCard = (columnId: string) => {
+  const handleAddCard = async (columnId: string) => {
     if (!newCardTitle.trim()) return;
-    const member = members.find((m) => m.userId === newCardAssignee);
-    setBoard((prev) =>
-      addCard(
-        prev,
+    try {
+      const res = await api.createBoardCard(spaceId, {
         columnId,
-        newCardTitle.trim(),
-        newCardDesc.trim() || undefined,
-        newCardAssignee || undefined,
-        member?.user?.name
-      )
-    );
-    setNewCardTitle("");
-    setNewCardDesc("");
-    setNewCardAssignee("");
-    setAddingToCol(null);
+        title: newCardTitle.trim(),
+        description: newCardDesc.trim() || undefined,
+        assigneeId: newCardAssignee || undefined,
+        sprintId: boardKey,
+      });
+      if (res.success && res.data) {
+        setBoard((prev) => ({
+          ...prev,
+          columns: prev.columns.map((col) =>
+            col.id === columnId
+              ? { ...col, cards: [...col.cards, res.data!] }
+              : col
+          ),
+        }));
+        setNewCardTitle("");
+        setNewCardDesc("");
+        setNewCardAssignee("");
+        setAddingToCol(null);
+      }
+    } catch {
+      setBoardError("Failed to add card");
+    }
   };
 
-  const handleRemoveCard = (columnId: string, cardId: string) => {
-    setBoard((prev) => removeCard(prev, columnId, cardId));
+  const handleRemoveCard = async (columnId: string, cardId: string) => {
+    if (!confirm("Delete this card?")) return;
+    try {
+      const res = await api.deleteBoardCard(spaceId, cardId);
+      if (res.success) {
+        setBoard((prev) => ({
+          ...prev,
+          columns: prev.columns.map((col) =>
+            col.id === columnId
+              ? { ...col, cards: col.cards.filter((c) => c.id !== cardId) }
+              : col
+          ),
+        }));
+      }
+    } catch {
+      setBoardError("Failed to delete card");
+    }
   };
 
-  const handleEditSave = () => {
+  const handleEditSave = async () => {
     if (!editingCard || !editTitle.trim()) return;
-    const member = members.find((m) => m.userId === editAssignee);
-    setBoard((prev) =>
-      updateCard(prev, editingCard.columnId, editingCard.card.id, {
+    try {
+      const res = await api.updateBoardCard(spaceId, editingCard.card.id, {
         title: editTitle.trim(),
         description: editDesc.trim() || undefined,
         assigneeId: editAssignee || undefined,
-        assigneeName: member?.user?.name,
-      })
-    );
-    setEditingCard(null);
+      });
+      if (res.success && res.data) {
+        setBoard((prev) => ({
+          ...prev,
+          columns: prev.columns.map((col) =>
+            col.id === editingCard.columnId
+              ? {
+                  ...col,
+                  cards: col.cards.map((c) =>
+                    c.id === editingCard.card.id ? res.data! : c
+                  ),
+                }
+              : col
+          ),
+        }));
+        setEditingCard(null);
+      }
+    } catch {
+      setBoardError("Failed to update card");
+    }
   };
 
-  const openEdit = (columnId: string, card: BoardCard) => {
+  const openEdit = (columnId: string, card: ApiBoardCard) => {
     setEditingCard({ columnId, card });
     setEditTitle(card.title);
     setEditDesc(card.description || "");
@@ -216,7 +271,6 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
     setDragCardId(cardId);
     setDragFromCol(fromCol);
     e.dataTransfer.effectAllowed = "move";
-    // Transparent drag image
     const el = e.currentTarget as HTMLElement;
     e.dataTransfer.setDragImage(el, 20, 20);
   };
@@ -231,10 +285,37 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
     setDropTargetCol(null);
   };
 
-  const handleDrop = (e: React.DragEvent, toColId: string) => {
+  const handleDrop = async (e: React.DragEvent, toColId: string) => {
     e.preventDefault();
-    if (dragCardId && dragFromCol) {
-      setBoard((prev) => moveCard(prev, dragFromCol, toColId, dragCardId));
+    if (!dragCardId || !dragFromCol) {
+      setDragCardId(null);
+      setDragFromCol(null);
+      setDropTargetCol(null);
+      return;
+    }
+    const toCol = board.columns.find((c) => c.id === toColId);
+    const position = toCol ? toCol.cards.length : 0;
+    try {
+      const res = await api.moveBoardCard(spaceId, dragCardId, toColId, position);
+      if (res.success) {
+        setBoard((prev) => {
+          const fromCol = prev.columns.find((c) => c.id === dragFromCol);
+          const card = fromCol?.cards.find((c) => c.id === dragCardId);
+          if (!card || !fromCol) return prev;
+          return {
+            ...prev,
+            columns: prev.columns.map((col) => {
+              if (col.id === dragFromCol)
+                return { ...col, cards: col.cards.filter((c) => c.id !== dragCardId) };
+              if (col.id === toColId)
+                return { ...col, cards: [...col.cards, { ...card, position }] };
+              return col;
+            }),
+          };
+        });
+      }
+    } catch {
+      setBoardError("Failed to move card");
     }
     setDragCardId(null);
     setDragFromCol(null);
@@ -247,28 +328,63 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
     setDropTargetCol(null);
   };
 
-  const handleAddColumn = () => {
+  const handleAddColumn = async () => {
     if (!newColName.trim()) return;
-    setBoard((prev) => addColumn(prev, newColName.trim()));
-    setNewColName("");
-    setShowAddColumn(false);
+    try {
+      const res = await api.addBoardColumn(spaceId, {
+        name: newColName.trim(),
+        sprintId: boardKey,
+      });
+      if (res.success && res.data) {
+        setBoard((prev) => ({
+          ...prev,
+          columns: [...prev.columns, res.data!],
+        }));
+        setNewColName("");
+        setShowAddColumn(false);
+      }
+    } catch {
+      setBoardError("Failed to add column");
+    }
   };
 
-  const handleRemoveColumn = (colId: string) => {
+  const handleRemoveColumn = async (colId: string) => {
     const col = board.columns.find((c) => c.id === colId);
     if (col && col.cards.length > 0) {
       if (!confirm(`Delete "${col.name}" and its ${col.cards.length} card(s)?`))
         return;
     }
-    setBoard((prev) => removeColumn(prev, colId));
-    setColumnMenu(null);
+    try {
+      const res = await api.removeBoardColumn(spaceId, colId, boardKey);
+      if (res.success) {
+        setBoard((prev) => ({
+          ...prev,
+          columns: prev.columns.filter((c) => c.id !== colId),
+        }));
+        setColumnMenu(null);
+      }
+    } catch {
+      setBoardError("Failed to delete column");
+    }
   };
 
-  const handleRenameColumn = (colId: string) => {
+  const handleRenameColumn = async (colId: string) => {
     if (!renameValue.trim()) return;
-    setBoard((prev) => renameColumn(prev, colId, renameValue.trim()));
-    setRenamingCol(null);
-    setColumnMenu(null);
+    try {
+      const res = await api.renameBoardColumn(spaceId, colId, renameValue.trim(), boardKey);
+      if (res.success) {
+        setBoard((prev) => ({
+          ...prev,
+          columns: prev.columns.map((c) =>
+            c.id === colId ? { ...c, name: renameValue.trim() } : c
+          ),
+        }));
+        setRenamingCol(null);
+        setColumnMenu(null);
+      }
+    } catch {
+      setBoardError("Failed to rename column");
+    }
   };
 
   const getSprintStatusIcon = (status: string) => {
@@ -299,8 +415,21 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   // ─── Render ──────────────────────────────────────────────
 
+  if (boardLoading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <Loader2 className="w-10 h-10 animate-spin text-indigo-500" />
+      </div>
+    );
+  }
+
   return (
     <div>
+      {boardError && (
+        <div className="mb-4 px-4 py-2 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl text-sm text-red-700 dark:text-red-300">
+          {boardError}
+        </div>
+      )}
       {/* SCRUM Sprint Selector */}
       {methodology === "SCRUM" && (
         <div className="mb-6 flex items-center gap-4 flex-wrap">
@@ -347,7 +476,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
       {/* Board */}
       <div className="flex gap-5 overflow-x-auto pb-6 min-h-[60vh]">
         {board.columns.map((column) => {
-          const colors = getColors(column.color);
+          const colors = getColors(columnColor(column));
           const isOverWip = column.wipLimit
             ? column.cards.length > column.wipLimit
             : false;

@@ -16,8 +16,8 @@ const AdminSidebar = () => {
   const [isCreateWorkspaceModalOpen, setIsCreateWorkspaceModalOpen] =
     useState(false);
 
-  const handleLogout = async () => {
-    await logout();
+    const handleLogout = async () => {
+        await logout();
     router.push("/login");
   };
 
@@ -28,11 +28,11 @@ const AdminSidebar = () => {
       .join("")
       .toUpperCase()
       .slice(0, 2);
-  };
+    };
 
-  const menuItems = [
-    {
-      icon: <UserPlus size={20} />,
+    const menuItems = [
+        {
+            icon: <UserPlus size={20} />,
       label: "Create User",
       action: () => setIsCreateUserModalOpen(true),
       roles: ['ADMIN'], // Only ADMIN can create users (SUPERADMIN uses different sidebar)
@@ -80,23 +80,23 @@ const AdminSidebar = () => {
     !item.roles || item.roles.includes(user?.role || 'USER')
   );
 
-  return (
-    <>
-      <aside className="fixed left-0 top-0 h-screen w-64 bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col p-6 z-50">
-        <div
-          className="flex items-center mb-10 cursor-pointer hover:opacity-80 transition-opacity"
+    return (
+        <>
+            <aside className="fixed left-0 top-0 h-screen w-64 bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col p-6 z-50">
+                <div
+                    className="flex items-center mb-10 cursor-pointer hover:opacity-80 transition-opacity"
           onClick={() => router.push("/dashboard")}
-        >
-          <div className="w-12 h-12 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-lg ring-4 ring-indigo-100 dark:ring-indigo-900/30">
+                >
+                    <div className="w-12 h-12 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-lg ring-4 ring-indigo-100 dark:ring-indigo-900/30">
             {user?.name ? getInitials(user.name) : "A"}
-          </div>
-          <div className="ml-3">
+                    </div>
+                    <div className="ml-3">
             <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               {user?.name || "Admin"}
             </p>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">Admin</p>
-          </div>
-        </div>
+                    </div>
+                </div>
 
         <nav className="flex-1 space-y-2">
           {visibleMenuItems.map((item, index) => {
@@ -132,30 +132,30 @@ const AdminSidebar = () => {
           })}
         </nav>
 
-        <div className="mt-auto pt-6 border-t border-zinc-100 dark:border-zinc-900">
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={handleLogout}
-            className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-xl font-medium shadow-md transition-all duration-200"
-          >
-            <LogOut size={18} />
-            <span className="text-sm">Sign out</span>
-          </motion.button>
-        </div>
-      </aside>
+                <div className="mt-auto pt-6 border-t border-zinc-100 dark:border-zinc-900">
+                    <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={handleLogout}
+                        className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-xl font-medium shadow-md transition-all duration-200"
+                    >
+                        <LogOut size={18} />
+                        <span className="text-sm">Sign out</span>
+                    </motion.button>
+                </div>
+            </aside>
 
-      <AdminCreateUserModal
-        isOpen={isCreateUserModalOpen}
-        onClose={() => setIsCreateUserModalOpen(false)}
-      />
+            <AdminCreateUserModal
+                isOpen={isCreateUserModalOpen}
+                onClose={() => setIsCreateUserModalOpen(false)}
+            />
 
-      <CreateWorkspaceModal
-        isOpen={isCreateWorkspaceModalOpen}
-        onClose={() => setIsCreateWorkspaceModalOpen(false)}
-      />
-    </>
-  );
+            <CreateWorkspaceModal
+                isOpen={isCreateWorkspaceModalOpen}
+                onClose={() => setIsCreateWorkspaceModalOpen(false)}
+            />
+        </>
+    );
 };
 
 export default AdminSidebar;

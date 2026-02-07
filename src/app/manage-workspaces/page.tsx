@@ -42,7 +42,7 @@ const ManageWorkspacesPage = () => {
         }
 
         if (!authLoading && user && (isSuperAdmin || isAdmin)) {
-            fetchWorkspaces();
+        fetchWorkspaces();
         }
     }, [authLoading, user, isSuperAdmin, isAdmin, router]);
 

@@ -19,31 +19,31 @@ import {
 import { formatDistanceToNow } from "date-fns";
 
 export type NotificationType =
-  | "space_invitation_received"
-  | "invitation_accepted"
-  | "invitation_denied"
-  | "backlog_item_created"
-  | "backlog_item_assigned"
-  | "backlog_item_updated"
-  | "sprint_created"
-  | "sprint_started"
-  | "sprint_completed"
-  | "sprint_updated"
-  | "sprint_backlog_item_created"
-  | "sprint_backlog_item_assigned"
-  | "sprint_backlog_item_updated"
-  | "task_assigned"
-  | "task_updated"
-  | "task_completed"
-  | "task_comment_added"
-  | "meeting_scheduled"
-  | "meeting_reminder"
-  | "meeting_updated"
-  | "meeting_cancelled"
-  | "daily_standup_reminder"
-  | "sprint_deadline_reminder"
-  | "message_received"
-  | "mention_received";
+  | "SPACE_INVITATION_RECEIVED"
+  | "INVITATION_ACCEPTED"
+  | "INVITATION_DENIED"
+  | "BACKLOG_ITEM_CREATED"
+  | "BACKLOG_ITEM_ASSIGNED"
+  | "BACKLOG_ITEM_UPDATED"
+  | "SPRINT_CREATED"
+  | "SPRINT_STARTED"
+  | "SPRINT_COMPLETED"
+  | "SPRINT_UPDATED"
+  | "SPRINT_BACKLOG_ITEM_CREATED"
+  | "SPRINT_BACKLOG_ITEM_ASSIGNED"
+  | "SPRINT_BACKLOG_ITEM_UPDATED"
+  | "TASK_ASSIGNED"
+  | "TASK_UPDATED"
+  | "TASK_COMPLETED"
+  | "TASK_COMMENT_ADDED"
+  | "MEETING_SCHEDULED"
+  | "MEETING_REMINDER"
+  | "MEETING_UPDATED"
+  | "MEETING_CANCELLED"
+  | "DAILY_STANDUP_REMINDER"
+  | "SPRINT_DEADLINE_REMINDER"
+  | "MESSAGE_RECEIVED"
+  | "MENTION_RECEIVED";
 
 export interface Notification {
   id: string;
@@ -79,62 +79,62 @@ const getNotificationIcon = (type: NotificationType) => {
 
   switch (type) {
     // Invitations
-    case "space_invitation_received":
+    case "SPACE_INVITATION_RECEIVED":
       return <Mail className={iconClass} />;
-    case "invitation_accepted":
+    case "INVITATION_ACCEPTED":
       return <CheckCircle2 className={iconClass} />;
-    case "invitation_denied":
+    case "INVITATION_DENIED":
       return <XCircle className={iconClass} />;
 
     // Backlog
-    case "backlog_item_created":
-    case "backlog_item_updated":
-    case "backlog_item_assigned":
+    case "BACKLOG_ITEM_CREATED":
+    case "BACKLOG_ITEM_UPDATED":
+    case "BACKLOG_ITEM_ASSIGNED":
       return <FileText className={iconClass} />;
 
     // Sprint
-    case "sprint_created":
-    case "sprint_updated":
+    case "SPRINT_CREATED":
+    case "SPRINT_UPDATED":
       return <Zap className={iconClass} />;
-    case "sprint_started":
+    case "SPRINT_STARTED":
       return <Calendar className={iconClass} />;
-    case "sprint_completed":
+    case "SPRINT_COMPLETED":
       return <Trophy className={iconClass} />;
 
     // Sprint Backlog
-    case "sprint_backlog_item_created":
-    case "sprint_backlog_item_assigned":
-    case "sprint_backlog_item_updated":
+    case "SPRINT_BACKLOG_ITEM_CREATED":
+    case "SPRINT_BACKLOG_ITEM_ASSIGNED":
+    case "SPRINT_BACKLOG_ITEM_UPDATED":
       return <FileText className={iconClass} />;
 
     // Tasks
-    case "task_assigned":
+    case "TASK_ASSIGNED":
       return <UserPlus className={iconClass} />;
-    case "task_updated":
+    case "TASK_UPDATED":
       return <FileText className={iconClass} />;
-    case "task_completed":
+    case "TASK_COMPLETED":
       return <CheckCircle2 className={iconClass} />;
-    case "task_comment_added":
+    case "TASK_COMMENT_ADDED":
       return <MessageCircle className={iconClass} />;
 
     // Meetings
-    case "meeting_scheduled":
-    case "meeting_updated":
+    case "MEETING_SCHEDULED":
+    case "MEETING_UPDATED":
       return <Calendar className={iconClass} />;
-    case "meeting_reminder":
+    case "MEETING_REMINDER":
       return <Clock className={iconClass} />;
-    case "meeting_cancelled":
+    case "MEETING_CANCELLED":
       return <XCircle className={iconClass} />;
 
     // Reminders
-    case "daily_standup_reminder":
+    case "DAILY_STANDUP_REMINDER":
       return <Users className={iconClass} />;
-    case "sprint_deadline_reminder":
+    case "SPRINT_DEADLINE_REMINDER":
       return <AlertCircle className={iconClass} />;
 
     // Communication
-    case "message_received":
-    case "mention_received":
+    case "MESSAGE_RECEIVED":
+    case "MENTION_RECEIVED":
       return <MessageCircle className={iconClass} />;
 
     default:

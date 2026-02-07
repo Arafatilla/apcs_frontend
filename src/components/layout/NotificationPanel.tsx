@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Bell, CheckCheck, Trash2, X } from "lucide-react";
 import NotificationCard, { Notification } from "./NotificationCard";
+import { useNotifications } from "@/context/NotificationContext";
 
 interface NotificationPanelProps {
   isOpen: boolean;
@@ -14,7 +15,16 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({
   isOpen,
   onClose,
 }) => {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const {
+    notifications,
+    unreadCount,
+    loading,
+    markAsRead,
+    markAllAsRead,
+    deleteOne,
+    clearAll,
+  } = useNotifications();
+
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -38,92 +48,24 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({
     };
   }, [isOpen, onClose]);
 
-  // TODO: Fetch notifications from API
-  useEffect(() => {
-    // Placeholder: Mock notifications for demonstration
-    const mockNotifications: Notification[] = [
-      {
-        id: "1",
-        type: "task_assigned",
-        title: "New Task Assigned",
-        body: "John Doe assigned you to: 'Implement user authentication'",
-        data: {
-          taskId: "task-123",
-          actorName: "John Doe",
-          actorId: "user-456",
-        },
-        read: false,
-        createdAt: new Date(Date.now() - 1000 * 60 * 5), // 5 minutes ago
-      },
-      {
-        id: "2",
-        type: "sprint_started",
-        title: "Sprint Started",
-        body: "Sprint 'Q1 2026 Sprint 1' has started!",
-        data: {
-          sprintId: "sprint-789",
-          sprintName: "Q1 2026 Sprint 1",
-        },
-        read: false,
-        createdAt: new Date(Date.now() - 1000 * 60 * 60), // 1 hour ago
-      },
-      {
-        id: "3",
-        type: "space_invitation_received",
-        title: "New Space Invitation",
-        body: "Jane Smith invited you to join 'Mobile App Development'",
-        data: {
-          invitationId: "inv-321",
-          spaceName: "Mobile App Development",
-          actorName: "Jane Smith",
-        },
-        read: true,
-        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24), // 1 day ago
-      },
-      {
-        id: "4",
-        type: "meeting_reminder",
-        title: "Meeting Reminder",
-        body: "Daily Standup scheduled for in 15 minutes",
-        data: {
-          meetingId: "meet-654",
-        },
-        read: false,
-        createdAt: new Date(Date.now() - 1000 * 60 * 10), // 10 minutes ago
-      },
-    ];
-
-    setNotifications(mockNotifications);
-  }, []);
-
-  const handleMarkAsRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((notif) =>
-        notif.id === id ? { ...notif, read: true } : notif
-      )
-    );
-    // TODO: Call API to mark notification as read
+  const handleMarkAsRead = async (id: string) => {
+    await markAsRead(id);
   };
 
-  const handleDelete = (id: string) => {
-    setNotifications((prev) => prev.filter((notif) => notif.id !== id));
-    // TODO: Call API to delete notification
+  const handleDelete = async (id: string) => {
+    await deleteOne(id);
   };
 
-  const handleMarkAllAsRead = () => {
-    setNotifications((prev) =>
-      prev.map((notif) => ({ ...notif, read: true }))
-    );
-    // TODO: Call API to mark all notifications as read
+  const handleMarkAllAsRead = async () => {
+    await markAllAsRead();
   };
 
-  const handleClearAll = () => {
-    setNotifications([]);
-    // TODO: Call API to clear all notifications
+  const handleClearAll = async () => {
+    await clearAll();
   };
 
   const handleNotificationClick = (notification: Notification) => {
-    // TODO: Navigate to relevant page based on notification data
+    // Navigate to relevant page based on notification data
     if (notification.data?.url) {
       window.location.href = notification.data.url;
     } else if (notification.data?.taskId) {
@@ -140,8 +82,6 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({
     filter === "unread"
       ? notifications.filter((n) => !n.read)
       : notifications;
-
-  const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
     <AnimatePresence>

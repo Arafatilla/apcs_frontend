@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Bell, Search, Settings, Crown, Shield, User } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
+import { useNotifications } from "@/context/NotificationContext";
 import { useRouter } from "next/navigation";
 import NotificationPanel from "./NotificationPanel";
 
@@ -13,6 +14,7 @@ interface HeaderProps {
 
 const Header = ({ showSearch = false }: HeaderProps) => {
   const { user } = useAuth();
+  const { unreadCount } = useNotifications();
   const router = useRouter();
   const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
 
@@ -66,7 +68,11 @@ const Header = ({ showSearch = false }: HeaderProps) => {
             className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-500 dark:text-zinc-400 relative"
           >
             <Bell size={20} />
-            <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-zinc-950"></span>
+            {unreadCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 border-2 border-white dark:border-zinc-950">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
           </motion.button>
           
           {/* Notification Panel */}
