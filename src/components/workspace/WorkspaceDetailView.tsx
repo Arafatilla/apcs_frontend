@@ -43,6 +43,8 @@ import {
   User,
   Folder,
   Document,
+  DocumentType,
+  DocumentVisibility,
   isGoogleDocUrl,
   getGoogleDocEmbedUrl,
   type GitInfo,
@@ -102,6 +104,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
   const [foldersLoading, setFoldersLoading] = useState(false);
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [rootDocumentsLoading, setRootDocumentsLoading] = useState(false);
+  const [triggerAddTask, setTriggerAddTask] = useState(false);
   const [showCreateFolder, setShowCreateFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
@@ -649,7 +652,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
         <Header />
 
         <div className="p-8">
-          <div className="max-w-5xl mx-auto">
+          <div className={activeTab === "board" ? "w-full" : "max-w-5xl mx-auto"}>
             {/* Back Button */}
             <button
               onClick={() => router.push(backPath)}
@@ -660,19 +663,19 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
             </button>
 
             {/* Workspace Header */}
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-8 mb-8">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 bg-indigo-100 dark:bg-indigo-900/30 rounded-2xl flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-                    <Briefcase size={28} />
+            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 mb-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+                    <Briefcase size={20} />
                   </div>
                   <div>
-                    <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+                    <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
                       {workspace.name}
                     </h1>
-                    <div className="flex items-center gap-3 mt-1">
+                    <div className="flex items-center gap-2 mt-0.5">
                       <span
-                        className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                           workspace.methodology === "SCRUM"
                             ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
                             : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
@@ -681,73 +684,73 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                         {workspace.methodology}
                       </span>
                       {workspace.owner && (
-                        <span className="text-sm text-zinc-500">
+                        <span className="text-xs text-zinc-500">
                           Owner:{" "}
                           <span className="font-medium text-zinc-700 dark:text-zinc-300">
                             {workspace.owner.name}
                           </span>
                         </span>
                       )}
-                      <span className="text-sm text-zinc-400">
-                        Created {formatDate(workspace.createdAt)}
+                      <span className="text-xs text-zinc-400">
+                        {formatDate(workspace.createdAt)}
                       </span>
                     </div>
                   </div>
                 </div>
                 <button
                   onClick={fetchWorkspace}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-xl text-sm font-semibold transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-lg text-xs font-semibold transition-colors"
                 >
-                  <RefreshCw size={16} />
+                  <RefreshCw size={14} />
                   Refresh
                 </button>
               </div>
 
               {/* Stats */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-                <div className="bg-zinc-50 dark:bg-zinc-950/50 rounded-2xl p-4">
-                  <div className="flex items-center gap-2 text-zinc-500 mb-1">
-                    <Users size={16} />
-                    <span className="text-xs font-semibold uppercase tracking-wider">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
+                <div className="bg-zinc-50 dark:bg-zinc-950/50 rounded-xl p-3">
+                  <div className="flex items-center gap-1.5 text-zinc-500 mb-0.5">
+                    <Users size={12} />
+                    <span className="text-[10px] font-semibold uppercase tracking-wider">
                       Members
                     </span>
                   </div>
-                  <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+                  <p className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
                     {members.length}
                   </p>
                 </div>
                 {workspace.methodology === "SCRUM" && (
                   <>
-                    <div className="bg-zinc-50 dark:bg-zinc-950/50 rounded-2xl p-4">
-                      <div className="flex items-center gap-2 text-zinc-500 mb-1">
-                        <Target size={16} />
-                        <span className="text-xs font-semibold uppercase tracking-wider">
+                    <div className="bg-zinc-50 dark:bg-zinc-950/50 rounded-xl p-3">
+                      <div className="flex items-center gap-1.5 text-zinc-500 mb-0.5">
+                        <Target size={12} />
+                        <span className="text-[10px] font-semibold uppercase tracking-wider">
                           Sprints
                         </span>
                       </div>
-                      <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+                      <p className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
                         {sprints.length}
                       </p>
                     </div>
-                    <div className="bg-zinc-50 dark:bg-zinc-950/50 rounded-2xl p-4">
-                      <div className="flex items-center gap-2 text-zinc-500 mb-1">
-                        <Calendar size={16} />
-                        <span className="text-xs font-semibold uppercase tracking-wider">
+                    <div className="bg-zinc-50 dark:bg-zinc-950/50 rounded-xl p-3">
+                      <div className="flex items-center gap-1.5 text-zinc-500 mb-0.5">
+                        <Calendar size={12} />
+                        <span className="text-[10px] font-semibold uppercase tracking-wider">
                           Meetings
                         </span>
                       </div>
-                      <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+                      <p className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
                         {meetings.length}
                       </p>
                     </div>
-                    <div className="bg-zinc-50 dark:bg-zinc-950/50 rounded-2xl p-4">
-                      <div className="flex items-center gap-2 text-zinc-500 mb-1">
-                        <Play size={16} />
-                        <span className="text-xs font-semibold uppercase tracking-wider">
+                    <div className="bg-zinc-50 dark:bg-zinc-950/50 rounded-xl p-3">
+                      <div className="flex items-center gap-1.5 text-zinc-500 mb-0.5">
+                        <Play size={12} />
+                        <span className="text-[10px] font-semibold uppercase tracking-wider">
                           Active Sprint
                         </span>
                       </div>
-                      <p className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                      <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                         {sprints.find((s) => s.status === "ACTIVE")?.name ||
                           "None"}
                       </p>
@@ -872,14 +875,30 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
             <div className="space-y-4">
               {/* Board Tab */}
               {activeTab === "board" && (
-                <KanbanBoard
-                  spaceId={workspaceId}
-                  methodology={workspace.methodology as "KANBAN" | "SCRUM"}
-                  members={members}
-                  sprints={
-                    workspace.methodology === "SCRUM" ? sprints : undefined
-                  }
-                />
+                <div className="space-y-4">
+                  {/* New Task Button */}
+                  <div className="flex justify-end">
+                    <motion.button
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => setTriggerAddTask(!triggerAddTask)}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold transition-colors shadow-lg shadow-indigo-200 dark:shadow-indigo-900/30"
+                    >
+                      <Plus size={18} />
+                      New Task
+                    </motion.button>
+                  </div>
+                  <KanbanBoard
+                    spaceId={workspaceId}
+                    methodology={workspace.methodology as "KANBAN" | "SCRUM"}
+                    members={members}
+                    sprints={
+                      workspace.methodology === "SCRUM" ? sprints : undefined
+                    }
+                    triggerAddToFirstColumn={triggerAddTask}
+                    onAddTriggered={() => setTriggerAddTask(false)}
+                  />
+                </div>
               )}
 
               {/* Backlog Tab */}
@@ -1417,6 +1436,8 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                               try {
                                 const res = await api.createFolder(workspaceId, {
                                   name: newFolderName.trim(),
+                                  type: DocumentType.FOLDER,
+                                  visibility: DocumentVisibility.PUBLIC,
                                 });
                                 if (res.success && res.data) {
                                   setFolders((prev) => [...prev, res.data!]);

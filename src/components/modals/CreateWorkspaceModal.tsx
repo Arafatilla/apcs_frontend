@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Plus, Trash2, Briefcase, Layout, AlertCircle, Check, ChevronDown, Search, Loader2 } from 'lucide-react';
 import { api, User, Space } from '@/lib/api';
@@ -28,6 +28,9 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({ isOpen, onC
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
+    
+    // Use ref to track submitting state synchronously (prevents double-clicks)
+    const isSubmittingRef = useRef(false);
     
     // User search/dropdown state
     const [showUserDropdown, setShowUserDropdown] = useState(false);
@@ -96,9 +99,18 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({ isOpen, onC
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        e.stopPropagation();
+        
+        // Prevent multiple submissions using ref (synchronous check)
+        if (isSubmittingRef.current) {
+            return;
+        }
+        
+        // Set submitting state immediately (both ref and state)
+        isSubmittingRef.current = true;
+        setIsSubmitting(true);
         setError('');
         setSuccess('');
-        setIsSubmitting(true);
 
         try {
             // Validate
@@ -144,8 +156,10 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({ isOpen, onC
             }, 1500);
 
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to create workspace');
-        } finally {
+            const errorMessage = err instanceof Error ? err.message : 'Failed to create workspace';
+            setError(errorMessage);
+            // Reset submitting state on error so user can try again
+            isSubmittingRef.current = false;
             setIsSubmitting(false);
         }
     };
@@ -159,6 +173,9 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({ isOpen, onC
         setSuccess('');
         setUserSearchQuery('');
         setShowUserDropdown(false);
+        // Reset submitting state
+        isSubmittingRef.current = false;
+        setIsSubmitting(false);
         onClose();
     };
 
@@ -264,7 +281,7 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({ isOpen, onC
                                             onClick={() => setMethodology('SCRUM')}
                                             className={`relative z-10 flex-1 py-2 text-sm font-bold transition-colors ${methodology === 'SCRUM' ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-500'}`}
                                         >
-                                            Scrum
+                                            Kanban + Sprint
                                         </button>
                                     </div>
                                 </div>
@@ -411,11 +428,19 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({ isOpen, onC
                                     Cancel
                                 </button>
                                 <motion.button
-                                    whileHover={{ scale: 1.02 }}
-                                    whileTap={{ scale: 0.98 }}
-                                    onClick={handleSubmit}
+                                    type="button"
+                                    whileHover={!isSubmitting ? { scale: 1.02 } : {}}
+                                    whileTap={!isSubmitting ? { scale: 0.98 } : {}}
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        // Double-check using ref (synchronous) to prevent rapid double-clicks
+                                        if (!isSubmittingRef.current && !isSubmitting) {
+                                            handleSubmit(e);
+                                        }
+                                    }}
                                     disabled={isSubmitting}
-                                    className="px-10 py-3.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white rounded-2xl text-sm font-bold shadow-lg shadow-indigo-200 dark:shadow-indigo-900/30 transition-all flex items-center gap-2"
+                                    className="px-10 py-3.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-75 text-white rounded-2xl text-sm font-bold shadow-lg shadow-indigo-200 dark:shadow-indigo-900/30 transition-all flex items-center gap-2"
                                 >
                                     {isSubmitting ? (
                                         <>

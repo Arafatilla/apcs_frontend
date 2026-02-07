@@ -17,6 +17,10 @@ import {
   Clock,
   CheckCircle,
   Loader2,
+  User,
+  UserPlus,
+  FileText,
+  LayoutDashboard,
 } from "lucide-react";
 import type { SpaceMember, Sprint } from "@/lib/api";
 import {
@@ -35,6 +39,8 @@ interface KanbanBoardProps {
   methodology: "KANBAN" | "SCRUM";
   members: SpaceMember[];
   sprints?: Sprint[];
+  triggerAddToFirstColumn?: boolean;
+  onAddTriggered?: () => void;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -100,6 +106,8 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
   methodology,
   members,
   sprints,
+  triggerAddToFirstColumn,
+  onAddTriggered,
 }) => {
   // SCRUM sprint selector
   const [selectedSprintId, setSelectedSprintId] = useState<string | null>(null);
@@ -169,12 +177,32 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const [showAddColumn, setShowAddColumn] = useState(false);
   const [newColName, setNewColName] = useState("");
 
+  // Quick assign state
+  const [quickAssignCardId, setQuickAssignCardId] = useState<string | null>(null);
+
+  // Detail modal state
+  const [detailCard, setDetailCard] = useState<{
+    columnId: string;
+    card: ApiBoardCard;
+  } | null>(null);
+
   // Focus input when adding card
   useEffect(() => {
     if (addingToCol && addInputRef.current) {
       addInputRef.current.focus();
     }
   }, [addingToCol]);
+
+  // Handle external trigger to add card to first column
+  useEffect(() => {
+    if (triggerAddToFirstColumn && board.columns.length > 0 && !addingToCol) {
+      const firstColumn = board.columns[0];
+      if (firstColumn) {
+        setAddingToCol(firstColumn.id);
+        onAddTriggered?.();
+      }
+    }
+  }, [triggerAddToFirstColumn, board.columns, addingToCol, onAddTriggered]);
 
   // ─── Handlers ────────────────────────────────────────────
 
@@ -260,6 +288,32 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
     setEditTitle(card.title);
     setEditDesc(card.description || "");
     setEditAssignee(card.assigneeId || "");
+  };
+
+  const handleQuickAssign = async (cardId: string, columnId: string, assigneeId: string) => {
+    try {
+      const res = await api.updateBoardCard(spaceId, cardId, {
+        assigneeId: assigneeId || undefined,
+      });
+      if (res.success && res.data) {
+        setBoard((prev) => ({
+          ...prev,
+          columns: prev.columns.map((col) =>
+            col.id === columnId
+              ? {
+                  ...col,
+                  cards: col.cards.map((c) =>
+                    c.id === cardId ? res.data! : c
+                  ),
+                }
+              : col
+          ),
+        }));
+        setQuickAssignCardId(null);
+      }
+    } catch {
+      setBoardError("Failed to update assignment");
+    }
   };
 
   // Drag & Drop
@@ -472,7 +526,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
       )}
 
       {/* Board */}
-      <div className="flex gap-5 overflow-x-auto pb-6 min-h-[60vh]">
+      <div className="flex gap-5 overflow-x-auto pb-6 min-h-[80vh]">
         {board.columns.map((column) => {
           const colors = getColors(columnColor(column));
           const isOverWip = column.wipLimit
@@ -484,7 +538,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
           return (
             <div
               key={column.id}
-              className={`shrink-0 w-72 flex flex-col rounded-2xl transition-all duration-200 ${isDropTarget
+              className={`shrink-0 w-80 flex flex-col rounded-2xl transition-all duration-200 ${isDropTarget
                   ? "bg-indigo-50 dark:bg-indigo-900/10 ring-2 ring-indigo-300 dark:ring-indigo-700"
                   : "bg-zinc-100/60 dark:bg-zinc-900/40"
                 }`}
@@ -590,7 +644,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
               )}
 
               {/* Cards */}
-              <div className="flex-1 px-3 pb-3 space-y-2.5 overflow-y-auto min-h-[100px]">
+              <div className="flex-1 px-3 pb-3 space-y-2.5 overflow-y-auto min-h-[400px]">
                 {column.cards.map((card) => (
                   <motion.div
                     key={card.id}
@@ -605,6 +659,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       )
                     }
                     onDragEnd={handleDragEnd}
+                    onDoubleClick={() => setDetailCard({ columnId: column.id, card })}
                     className={`group bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-800 transition-all ${dragCardId === card.id ? "opacity-40 scale-95" : ""
                       }`}
                   >
@@ -642,17 +697,99 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       </p>
                     )}
 
-                    {/* Assignee */}
-                    {card.assigneeName && (
-                      <div className="flex items-center gap-1.5 mt-2">
-                        <div className="w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 text-[9px] font-bold">
-                          {card.assigneeName.charAt(0).toUpperCase()}
+                    {/* Assignee Section */}
+                    <div className="flex items-center justify-between mt-2">
+                      {card.assigneeName ? (
+                        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                          <div className="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 text-[10px] font-bold shrink-0">
+                            {card.assigneeName.charAt(0).toUpperCase()}
+                          </div>
+                          <span className="text-[11px] text-zinc-600 dark:text-zinc-400 font-medium truncate">
+                            {card.assigneeName}
+                          </span>
                         </div>
-                        <span className="text-[11px] text-zinc-500 font-medium">
-                          {card.assigneeName}
-                        </span>
+                      ) : (
+                        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                          <div className="w-6 h-6 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-400 shrink-0">
+                            <User size={12} />
+                          </div>
+                          <span className="text-[11px] text-zinc-400 italic">
+                            Unassigned
+                          </span>
+                        </div>
+                      )}
+                      <div className="relative shrink-0">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setQuickAssignCardId(quickAssignCardId === card.id ? null : card.id);
+                          }}
+                          className="p-1 rounded-md text-zinc-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors opacity-0 group-hover:opacity-100"
+                          title="Assign task"
+                        >
+                          {card.assigneeName ? (
+                            <Edit3 size={12} />
+                          ) : (
+                            <UserPlus size={12} />
+                          )}
+                        </button>
+                        {quickAssignCardId === card.id && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-10"
+                              onClick={() => setQuickAssignCardId(null)}
+                            />
+                            <motion.div
+                              initial={{ opacity: 0, scale: 0.95, y: -10 }}
+                              animate={{ opacity: 1, scale: 1, y: 0 }}
+                              className="absolute right-0 top-8 w-48 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xl z-20 overflow-hidden"
+                            >
+                              <div className="p-2">
+                                <div className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 px-2 py-1 mb-1">
+                                  Assign to:
+                                </div>
+                                <button
+                                  onClick={() => handleQuickAssign(card.id, column.id, "")}
+                                  className={`w-full text-left px-2 py-1.5 text-xs rounded-lg transition-colors ${
+                                    !card.assigneeId
+                                      ? "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400"
+                                      : "hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <User size={12} />
+                                    <span>Unassigned</span>
+                                  </div>
+                                </button>
+                                {members.map((m) => (
+                                  <button
+                                    key={m.userId}
+                                    onClick={() => handleQuickAssign(card.id, column.id, m.userId)}
+                                    className={`w-full text-left px-2 py-1.5 text-xs rounded-lg transition-colors ${
+                                      card.assigneeId === m.userId
+                                        ? "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400"
+                                        : "hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 text-[9px] font-bold shrink-0">
+                                        {(m.user?.name || m.user?.email || m.userId).charAt(0).toUpperCase()}
+                                      </div>
+                                      <span className="truncate">
+                                        {m.user?.name || m.user?.email || m.userId}
+                                      </span>
+                                      {card.assigneeId === m.userId && (
+                                        <Check size={12} className="ml-auto shrink-0" />
+                                      )}
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
+                            </motion.div>
+                          </>
+                        )}
                       </div>
-                    )}
+                    </div>
                   </motion.div>
                 ))}
 
@@ -732,7 +869,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
         })}
 
         {/* Add Column */}
-        <div className="shrink-0 w-72">
+        <div className="shrink-0 w-80">
           {showAddColumn ? (
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -875,6 +1012,160 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       Save Changes
                     </button>
                   </div>
+                </div>
+              </motion.div>
+            </div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Card Detail Modal */}
+      <AnimatePresence>
+        {detailCard && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setDetailCard(null)}
+              className="fixed inset-0 bg-zinc-950/60 backdrop-blur-sm z-60"
+            />
+            <div className="fixed inset-0 flex items-center justify-center z-70 p-4 pointer-events-none">
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white dark:bg-zinc-900 w-full max-w-2xl rounded-3xl shadow-2xl pointer-events-auto border border-zinc-200 dark:border-zinc-800 max-h-[90vh] overflow-hidden flex flex-col"
+              >
+                {/* Header */}
+                <div className="p-6 border-b border-zinc-200 dark:border-zinc-800">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+                        <Hash size={20} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <h3 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
+                            {detailCard.card.title}
+                          </h3>
+                          <span className="text-xs font-bold text-zinc-400">
+                            #{detailCard.card.sequenceNumber}
+                          </span>
+                        </div>
+                        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                          {board.columns.find((col) => col.id === detailCard.columnId)?.name || "Unknown Column"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          setDetailCard(null);
+                          openEdit(detailCard.columnId, detailCard.card);
+                        }}
+                        className="p-2 rounded-xl text-zinc-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
+                        title="Edit card"
+                      >
+                        <Edit3 size={18} />
+                      </button>
+                      <button
+                        onClick={() => setDetailCard(null)}
+                        className="p-2 rounded-xl text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Content */}
+                <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                  {/* Description */}
+                  <div>
+                    <h4 className="text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-2 flex items-center gap-2">
+                      <FileText size={16} />
+                      Description
+                    </h4>
+                    {detailCard.card.description ? (
+                      <p className="text-sm text-zinc-600 dark:text-zinc-400 whitespace-pre-wrap bg-zinc-50 dark:bg-zinc-950 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800">
+                        {detailCard.card.description}
+                      </p>
+                    ) : (
+                      <p className="text-sm text-zinc-400 italic bg-zinc-50 dark:bg-zinc-950 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800">
+                        No description provided
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Assignee */}
+                  <div>
+                    <h4 className="text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-2 flex items-center gap-2">
+                      <User size={16} />
+                      Assignee
+                    </h4>
+                    {detailCard.card.assigneeName ? (
+                      <div className="flex items-center gap-3 bg-zinc-50 dark:bg-zinc-950 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800">
+                        <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold">
+                          {detailCard.card.assigneeName.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                            {detailCard.card.assigneeName}
+                          </p>
+                          {detailCard.card.assigneeId && (
+                            <p className="text-xs text-zinc-500">
+                              ID: {detailCard.card.assigneeId}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-3 bg-zinc-50 dark:bg-zinc-950 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800">
+                        <div className="w-10 h-10 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-zinc-400">
+                          <User size={20} />
+                        </div>
+                        <p className="text-sm text-zinc-400 italic">Unassigned</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Column Info */}
+                  <div>
+                    <h4 className="text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-2 flex items-center gap-2">
+                      <LayoutDashboard size={16} />
+                      Column
+                    </h4>
+                    <div className="bg-zinc-50 dark:bg-zinc-950 rounded-xl p-4 border border-zinc-200 dark:border-zinc-800">
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        {board.columns.find((col) => col.id === detailCard.columnId)?.name || "Unknown Column"}
+                      </p>
+                      <p className="text-xs text-zinc-500 mt-1">
+                        Position: {(board.columns.find((col) => col.id === detailCard.columnId)?.cards.findIndex((c) => c.id === detailCard.card.id) ?? -1) + 1} of {board.columns.find((col) => col.id === detailCard.columnId)?.cards.length ?? 0}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Footer */}
+                <div className="p-6 border-t border-zinc-200 dark:border-zinc-800 flex justify-end gap-3">
+                  <button
+                    onClick={() => setDetailCard(null)}
+                    className="px-5 py-2.5 text-sm font-bold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl transition-colors"
+                  >
+                    Close
+                  </button>
+                  <button
+                    onClick={() => {
+                      setDetailCard(null);
+                      openEdit(detailCard.columnId, detailCard.card);
+                    }}
+                    className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition-colors inline-flex items-center gap-2"
+                  >
+                    <Edit3 size={16} />
+                    Edit Card
+                  </button>
                 </div>
               </motion.div>
             </div>
