@@ -125,7 +125,7 @@ const NotificationDropdown: React.FC = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-40"
+              className="fixed inset-0 z-[60]"
               onClick={() => setIsOpen(false)}
             />
 
@@ -135,7 +135,7 @@ const NotificationDropdown: React.FC = () => {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.95 }}
               transition={{ duration: 0.2 }}
-              className="absolute right-0 top-14 w-96 bg-white dark:bg-zinc-900 rounded-xl shadow-xl border border-zinc-200 dark:border-zinc-800 z-50 max-h-[600px] flex flex-col"
+              className="fixed right-8 top-20 w-96 bg-white dark:bg-zinc-900 rounded-xl shadow-xl border border-zinc-200 dark:border-zinc-800 z-[70] max-h-[600px] flex flex-col"
             >
               {/* Header */}
               <div className="flex items-center justify-between p-4 border-b border-zinc-200 dark:border-zinc-800">

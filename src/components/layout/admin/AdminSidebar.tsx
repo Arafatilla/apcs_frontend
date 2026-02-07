@@ -33,66 +33,47 @@ const AdminSidebar = () => {
     const menuItems = [
         {
             icon: <UserPlus size={20} />,
-      label: "Create User",
-      action: () => setIsCreateUserModalOpen(true),
-      roles: ['ADMIN'] // Only ADMIN can create users (SUPERADMIN uses different sidebar)
+            label: "Create User",
+            action: () => setIsCreateUserModalOpen(true),
+            roles: ['ADMIN'], // Only ADMIN can create users (SUPERADMIN uses different sidebar)
+            path: null
         },
         {
             icon: <PlusCircle size={20} />,
-      label: "Create Workspace",
-      action: () => setIsCreateWorkspaceModalOpen(true),
-      roles: ['ADMIN'] // ADMIN can create workspaces
+            label: "Create Workspace",
+            action: () => setIsCreateWorkspaceModalOpen(true),
+            roles: ['ADMIN'], // ADMIN can create workspaces
+            path: null
         },
         {
             icon: <LayoutGrid size={20} />,
-      label: "Manage Workspaces",
-      action: () => router.push("/manage-workspaces"),
-      roles: ['ADMIN'] // ADMIN can manage workspaces
+            label: "Manage Workspaces",
+            action: () => router.push("/manage-workspaces"),
+            roles: ['ADMIN'], // ADMIN can manage workspaces
+            path: "/manage-workspaces"
         },
         {
             icon: <Users size={20} />,
-      label: "Manage Users",
-      action: () => router.push("/manage-users"),
-      roles: ['ADMIN'] // ADMIN can manage users
+            label: "Manage Users",
+            action: () => router.push("/manage-users"),
+            roles: ['ADMIN'], // ADMIN can manage users
+            path: "/manage-users"
         },
-    
-    
-    {
-      icon: <PlusCircle size={20} />,
-      label: "Create Workspace",
-      action: () => setIsCreateWorkspaceModalOpen(true),
-      roles: ['ADMIN'], // ADMIN can create workspaces
-      path: null
-    },
-    {
-      icon: <LayoutGrid size={20} />,
-      label: "Manage Workspaces",
-      action: () => router.push("/manage-workspaces"),
-      roles: ['ADMIN'], // ADMIN can manage workspaces
-      path: "/manage-workspaces"
-    },
-    {
-      icon: <Users size={20} />,
-      label: "Manage Users",
-      action: () => router.push("/manage-users"),
-      roles: ['ADMIN'], // ADMIN can manage users
-      path: "/manage-users"
-    },
-    {
-      icon: <MessageSquare size={20} />,
-      label: "Chat Room",
-      action: () => router.push("/chatroom"),
-      roles: ['ADMIN', 'USER'], // All non-SUPERADMIN users can access chat
-      path: "/chatroom"
-    },
-    {
-      icon: <Settings size={20} />,
-      label: "Profile Settings",
-      action: () => router.push("/settings"),
-      roles: ['ADMIN', 'USER'], // All non-SUPERADMIN users can access settings
-      path: "/settings"
-    },
-  ];
+        {
+            icon: <MessageSquare size={20} />,
+            label: "Chat Room",
+            action: () => router.push("/chatroom"),
+            roles: ['ADMIN', 'USER'], // All non-SUPERADMIN users can access chat
+            path: "/chatroom"
+        },
+        {
+            icon: <Settings size={20} />,
+            label: "Profile Settings",
+            action: () => router.push("/settings"),
+            roles: ['ADMIN', 'USER'], // All non-SUPERADMIN users can access settings
+            path: "/settings"
+        },
+    ];
 
   // Filter menu items based on user role
   const visibleMenuItems = menuItems.filter(item =>
@@ -118,56 +99,38 @@ const AdminSidebar = () => {
                 </div>
 
                 <nav className="flex-1 space-y-2">
-          {visibleMenuItems.map((item, index) => (
-                        <motion.button
-                            key={index}
-                            onClick={item.action}
-                            whileHover={{ x: 5 }}
-                            whileTap={{ scale: 0.98 }}
-                            className="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors duration-200 group text-left"
-                        >
-                            <span className="text-zinc-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                                {item.icon}
-                            </span>
-                            <span className="text-sm font-medium group-hover:text-zinc-900 dark:group-hover:text-zinc-100 transition-colors">
-                                {item.label}
-                            </span>
-                        </motion.button>
-                    ))}
+                    {visibleMenuItems.map((item, index) => {
+                        const isActive = item.path && pathname === item.path;
+                        return (
+                            <motion.button
+                                key={index}
+                                onClick={item.action}
+                                whileHover={{ x: 5 }}
+                                whileTap={{ scale: 0.98 }}
+                                className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-colors duration-200 group text-left ${
+                                    isActive
+                                        ? 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400'
+                                        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                                }`}
+                            >
+                                <span className={`transition-colors ${
+                                    isActive
+                                        ? 'text-indigo-600 dark:text-indigo-400'
+                                        : 'text-zinc-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
+                                }`}>
+                                    {item.icon}
+                                </span>
+                                <span className={`text-sm font-medium transition-colors ${
+                                    isActive
+                                        ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
+                                        : 'group-hover:text-zinc-900 dark:group-hover:text-zinc-100'
+                                }`}>
+                                    {item.label}
+                                </span>
+                            </motion.button>
+                        );
+                    })}
                 </nav>
-        <nav className="flex-1 space-y-2">
-          {visibleMenuItems.map((item, index) => {
-            const isActive = item.path && pathname === item.path;
-            return (
-              <motion.button
-                key={index}
-                onClick={item.action}
-                whileHover={{ x: 5 }}
-                whileTap={{ scale: 0.98 }}
-                className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-colors duration-200 group text-left ${
-                  isActive
-                    ? 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
-                }`}
-              >
-                <span className={`transition-colors ${
-                  isActive
-                    ? 'text-indigo-600 dark:text-indigo-400'
-                    : 'text-zinc-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
-                }`}>
-                  {item.icon}
-                </span>
-                <span className={`text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
-                    : 'group-hover:text-zinc-900 dark:group-hover:text-zinc-100'
-                }`}>
-                  {item.label}
-                </span>
-              </motion.button>
-            );
-          })}
-        </nav>
 
                 <div className="mt-auto pt-6 border-t border-zinc-100 dark:border-zinc-900">
                     <motion.button
