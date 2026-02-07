@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, MessageCircle, Clock, User } from "lucide-react";
+import { X, Send, MessageCircle, Clock, User, FileText } from "lucide-react";
 import { Validator, ValidationComment, getInitials, getStatusColor } from "@/lib/documentWorkflow";
 
 interface CommentsModalProps {
@@ -148,8 +148,9 @@ const CommentsModal: React.FC<CommentsModalProps> = ({
               {(validator.note || canEditNote) && (
                 <div className="px-6 py-3 bg-amber-50 dark:bg-amber-950/20 border-b border-amber-200 dark:border-amber-900/30">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                      📝 Note from document owner
+                    <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                      <FileText size={12} />
+                      Note from document owner
                     </span>
                     {canEditNote && (
                       <button

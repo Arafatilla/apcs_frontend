@@ -850,7 +850,8 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                 }`}
               >
                 <span className="flex items-center gap-2">
-                  📁 Documents
+                  <FolderIcon size={16} />
+                  Documents
                 </span>
               </button>
               <button
@@ -1391,33 +1392,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
               {/* Documents Tab: folders in workspace; every document inside a folder */}
               {activeTab === "documents" && (
                 <div className="space-y-6">
-                  <div className="flex items-center justify-between flex-wrap gap-3">
-                    <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-                      Workspace documents
-                    </h3>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => {
-                          setShowCreateDoc(true);
-                          setNewDocName("");
-                        }}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold transition-colors"
-                      >
-                        <FileText size={16} />
-                        Create doc
-                      </button>
-                      <button
-                        onClick={() => {
-                          setShowCreateFolder(true);
-                          setNewFolderName("");
-                        }}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-zinc-200 dark:bg-zinc-700 hover:bg-zinc-300 dark:hover:bg-zinc-600 text-zinc-900 dark:text-zinc-100 rounded-xl text-sm font-bold transition-colors"
-                      >
-                        <Plus size={16} />
-                        New folder
-                      </button>
-                    </div>
-                  </div>
+                 
 
                   {/* Create folder */}
                   <AnimatePresence>
@@ -1474,64 +1449,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                   </AnimatePresence>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {/* Folders list */}
-                    <div className="md:col-span-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
-                      <h4 className="text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-3">
-                        Folders
-                      </h4>
-                      {foldersLoading ? (
-                        <div className="flex justify-center py-8">
-                          <Loader2 size={24} className="animate-spin text-indigo-600" />
-                        </div>
-                      ) : folders.length === 0 ? (
-                        <p className="text-sm text-zinc-500 py-4">
-                          No folders yet. Create one to add documents.
-                        </p>
-                      ) : (
-                        <ul className="space-y-1">
-                          {folders.map((folder) => (
-                            <li key={folder.id} className="flex items-center gap-2 group">
-                              <button
-                                onClick={() =>
-                                  setSelectedFolderId(selectedFolderId === folder.id ? null : folder.id)
-                                }
-                                className={`flex-1 flex items-center gap-2 px-3 py-2 rounded-xl text-left text-sm font-medium transition-colors ${
-                                  selectedFolderId === folder.id
-                                    ? "bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                                    : "hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
-                                }`}
-                              >
-                                <FolderIcon size={16} />
-                                {folder.name}
-                              </button>
-                              <button
-                                onClick={async () => {
-                                  if (!confirm(`Delete folder "${folder.name}" and its contents?`)) return;
-                                  setDeletingFolderId(folder.id);
-                                  try {
-                                    await api.deleteFolder(workspaceId, folder.id);
-                                    setFolders((prev) => prev.filter((f) => f.id !== folder.id));
-                                    if (selectedFolderId === folder.id) setSelectedFolderId(null);
-                                  } catch (e) {
-                                    alert(e instanceof Error ? e.message : "Failed to delete folder");
-                                  } finally {
-                                    setDeletingFolderId(null);
-                                  }
-                                }}
-                                disabled={deletingFolderId === folder.id}
-                                className="p-1.5 text-zinc-400 hover:text-red-500 rounded-lg opacity-0 group-hover:opacity-100"
-                              >
-                                {deletingFolderId === folder.id ? (
-                                  <Loader2 size={14} className="animate-spin" />
-                                ) : (
-                                  <Trash2 size={14} />
-                                )}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
+                   
 
                     {/* Documents: root (no folder) or selected folder */}
                     <div className="md:col-span-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
@@ -1911,6 +1829,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                             </ul>
                           ))}
                     </div>
+                 
                   </div>
                 </div>
               )}

@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
-import { Bell, Search, Settings, Crown, Shield, User } from "lucide-react";
+import React from "react";
+import { Search, Settings, Crown, Shield, User } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
-import NotificationPanel from "./NotificationPanel";
 
 interface HeaderProps {
   showSearch?: boolean;
@@ -14,7 +13,6 @@ interface HeaderProps {
 const Header = ({ showSearch = false }: HeaderProps) => {
   const { user } = useAuth();
   const router = useRouter();
-  const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
 
   const getInitials = (name: string, email: string) => {
     if (name) {
@@ -40,7 +38,7 @@ const Header = ({ showSearch = false }: HeaderProps) => {
   };
 
   return (
-    <header className="h-20 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 sticky top-0 z-40 flex items-center justify-between px-8">
+    <header className="h-20 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 sticky top-0 z-40 flex items-center justify-between pl-72 pr-8">
       {/* Search Bar */}
       {showSearch && (
         <div className="relative w-96 hidden md:block">
@@ -56,35 +54,19 @@ const Header = ({ showSearch = false }: HeaderProps) => {
         </div>
       )}
 
-      {/* Right Actions */}
-      <div className={`flex items-center space-x-4 ${!showSearch ? 'ml-auto' : ''}`}>
-        <div className="relative">
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => setIsNotificationPanelOpen(!isNotificationPanelOpen)}
-            className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-500 dark:text-zinc-400 relative"
-          >
-            <Bell size={20} />
-            <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-zinc-950"></span>
-          </motion.button>
-          
-          {/* Notification Panel */}
-          <NotificationPanel
-            isOpen={isNotificationPanelOpen}
-            onClose={() => setIsNotificationPanelOpen(false)}
-          />
-        </div>
-
+      {/* Right Actions - Settings, Profile */}
+      <div className="flex items-center space-x-4 ml-auto">
         <motion.button
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
+          onClick={() => router.push('/settings')}
           className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-500 dark:text-zinc-400"
+          aria-label="Settings"
         >
           <Settings size={20} />
         </motion.button>
 
-        <div className="h-8 w-[1px] bg-zinc-200 dark:bg-zinc-800 mx-2"></div>
+        <div className="h-8 w-px bg-zinc-200 dark:bg-zinc-800 mx-2"></div>
 
         <motion.div 
           whileHover={{ scale: 1.02 }}
