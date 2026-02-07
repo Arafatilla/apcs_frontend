@@ -184,6 +184,54 @@ interface CreateMeetingData {
   sprintId?: string;
 }
 
+// ═══════════════════════════════════════════════════════════
+// Notification types
+// ═══════════════════════════════════════════════════════════
+
+export type NotificationType =
+  | "SPACE_INVITATION_RECEIVED"
+  | "INVITATION_ACCEPTED"
+  | "INVITATION_DENIED"
+  | "BACKLOG_ITEM_CREATED"
+  | "BACKLOG_ITEM_ASSIGNED"
+  | "BACKLOG_ITEM_UPDATED"
+  | "SPRINT_CREATED"
+  | "SPRINT_STARTED"
+  | "SPRINT_COMPLETED"
+  | "SPRINT_UPDATED"
+  | "SPRINT_BACKLOG_ITEM_CREATED"
+  | "SPRINT_BACKLOG_ITEM_ASSIGNED"
+  | "SPRINT_BACKLOG_ITEM_UPDATED"
+  | "TASK_ASSIGNED"
+  | "TASK_UPDATED"
+  | "TASK_COMPLETED"
+  | "TASK_COMMENT_ADDED"
+  | "MEETING_SCHEDULED"
+  | "MEETING_REMINDER"
+  | "MEETING_UPDATED"
+  | "MEETING_CANCELLED"
+  | "DAILY_STANDUP_REMINDER"
+  | "SPRINT_DEADLINE_REMINDER"
+  | "MESSAGE_RECEIVED"
+  | "MENTION_RECEIVED";
+
+export interface Notification {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+  read: boolean;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface RegisterTokenData {
+  fcmToken: string;
+  platform?: string;
+}
+
 interface CreateSprintData {
   name: string;
   goal?: string;
@@ -1144,6 +1192,88 @@ class ApiService {
     }>
   > {
     return this.request("/session");
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // Notification endpoints
+  // ═══════════════════════════════════════════════════════════
+
+  /**
+   * Register FCM token for push notifications
+   */
+  async registerNotificationToken(
+    data: RegisterTokenData
+  ): Promise<ApiResponse<{ id: string; platform: string; createdAt: string }>> {
+    return this.request("/notifications/register-token", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  /**
+   * Get all notifications for the authenticated user
+   */
+  async getNotifications(
+    unreadOnly?: boolean
+  ): Promise<ApiResponse<Notification[]>> {
+    const query = unreadOnly ? "?unread=true" : "";
+    return this.request<Notification[]>(`/notifications${query}`);
+  }
+
+  /**
+   * Mark a notification as read
+   */
+  async markNotificationAsRead(
+    notificationId: string
+  ): Promise<ApiResponse<{ message: string }>> {
+    return this.request(`/notifications/${notificationId}/read`, {
+      method: "PATCH",
+    });
+  }
+
+  /**
+   * Mark all notifications as read
+   */
+  async markAllNotificationsAsRead(): Promise<
+    ApiResponse<{ message: string }>
+  > {
+    return this.request("/notifications/read-all", {
+      method: "PATCH",
+    });
+  }
+
+  /**
+   * Delete a notification
+   */
+  async deleteNotification(
+    notificationId: string
+  ): Promise<ApiResponse<{ message: string }>> {
+    return this.request(`/notifications/${notificationId}`, {
+      method: "DELETE",
+    });
+  }
+
+  /**
+   * Delete all notifications
+   */
+  async deleteAllNotifications(): Promise<
+    ApiResponse<{ message: string }>
+  > {
+    return this.request("/notifications", {
+      method: "DELETE",
+    });
+  }
+
+  /**
+   * Send a test notification (for testing)
+   */
+  async sendTestNotification(
+    type?: number
+  ): Promise<ApiResponse<{ message: string; jobId: string }>> {
+    return this.request("/notifications/test", {
+      method: "POST",
+      body: JSON.stringify({ type }),
+    });
   }
 }
 

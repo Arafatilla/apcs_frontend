@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { Bell, Search, Settings, Crown, Shield, User } from "lucide-react";
+import { Search, Settings, Crown, Shield, User } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
+import NotificationDropdown from "./NotificationDropdown";
 
 const Header = () => {
   const { user } = useAuth();
@@ -48,14 +49,7 @@ const Header = () => {
 
       {/* Right Actions */}
       <div className="flex items-center space-x-4">
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-500 dark:text-zinc-400 relative"
-        >
-          <Bell size={20} />
-          <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-zinc-950"></span>
-        </motion.button>
+        <NotificationDropdown />
 
         <motion.button
           whileHover={{ scale: 1.05 }}
