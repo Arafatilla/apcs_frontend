@@ -77,7 +77,7 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
   const loadWorkflows = useCallback(async () => {
     try {
       const loaded = await getWorkflows(spaceId);
-      setWorkflows(loaded);
+      setWorkflows(Array.isArray(loaded) ? loaded : []);
       // Update selected workflow if it exists
       if (selectedWorkflow) {
         const updated = loaded.find((w) => w.id === selectedWorkflow.id);
@@ -85,14 +85,14 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
       }
     } catch (error) {
       console.error("Failed to load workflows:", error);
+      setWorkflows([]); // Set to empty array on error
     }
   }, [spaceId, selectedWorkflow]);
 
   useEffect(() => {
     loadWorkflows();
-    console.log('🚀 [Workflow] Component mounted - Using localStorage for demo');
-    console.log('💡 [Workflow] Open DevTools Console (F12) to see all workflow activity');
-  }, [spaceId]);
+    console.log('🚀 [Workflow] Component mounted - Loading workflows from API');
+  }, [loadWorkflows]);
 
   // Reload when selected workflow changes
   useEffect(() => {
@@ -235,8 +235,12 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
   const handleAddComment = async (validatorId: string, content: string) => {
     if (!selectedWorkflow) return;
 
+    // Find the validator to get the userId (API expects userId, not validator record id)
+    const validator = selectedWorkflow.validators.find((v) => v.id === validatorId);
+    if (!validator) return;
+
     try {
-      const updated = await addComment(spaceId, selectedWorkflow.id, validatorId, {
+      const updated = await addComment(spaceId, selectedWorkflow.id, validator.userId, {
         authorId: currentUserId,
         authorName: currentUserName,
         content,
@@ -245,9 +249,9 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
         setSelectedWorkflow(updated);
         setWorkflows(await getWorkflows(spaceId));
         // Update comments modal validator
-        const validator = updated.validators.find((v) => v.id === validatorId);
-        if (validator) {
-          setCommentsModal({ isOpen: true, validator });
+        const updatedValidator = updated.validators.find((v) => v.id === validatorId);
+        if (updatedValidator) {
+          setCommentsModal({ isOpen: true, validator: updatedValidator });
         }
       }
     } catch (error: any) {
@@ -366,49 +370,6 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
 
   return (
     <div className="h-full flex flex-col">
-      {/* Demo Mode Banner */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="mb-4 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-2xl flex items-center gap-3"
-      >
-        <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0">
-          <Info className="text-amber-600 dark:text-amber-400" size={18} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-            Demo Mode - Browser Storage Only
-          </p>
-          <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
-            Data is saved in your browser (localStorage). Check console (F12) to see activity. Backend integration pending.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => {
-              console.log('📊 [Workflow] Current localStorage data for space:', spaceId);
-              console.log(localStorage.getItem(`document_workflows_${spaceId}`));
-              alert('Check the browser console (F12) to see the data');
-            }}
-            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-medium transition-colors"
-          >
-            Show Data
-          </button>
-          <button
-            onClick={() => {
-              if (confirm('Clear all workflows from browser storage? This cannot be undone.')) {
-                localStorage.removeItem(`document_workflows_${spaceId}`);
-                console.log('🗑️ [Workflow] Cleared localStorage for space:', spaceId);
-                loadWorkflows();
-              }
-            }}
-            className="px-3 py-1.5 bg-zinc-600 hover:bg-zinc-700 text-white rounded-lg text-xs font-medium transition-colors"
-          >
-            Clear
-          </button>
-        </div>
-      </motion.div>
-
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -491,9 +452,15 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
                           {workflow.validators.length} validator
                           {workflow.validators.length !== 1 ? "s" : ""}
                         </p>
+                        {/* Debug: Show creator info */}
+                        {workflow.document.createdByName && (
+                          <p className="text-[9px] text-zinc-500 dark:text-zinc-500 mt-0.5">
+                            by {workflow.document.createdByName}
+                          </p>
+                        )}
                       </div>
                       <ChevronRight
-                        className={`flex-shrink-0 transition-colors ${isSelected
+                        className={`shrink-0 transition-colors ${isSelected
                           ? "text-indigo-500"
                           : "text-zinc-300 dark:text-zinc-600"
                           }`}

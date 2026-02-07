@@ -13,7 +13,8 @@ import {
     MessageSquare,
     Settings,
     LayoutDashboard,
-    Bell
+    Bell,
+    FileText
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useRouter, usePathname } from 'next/navigation';
@@ -78,6 +79,13 @@ const Sidebar = () => {
             action: () => router.push('/dashboard'),
             roles: ['SUPERADMIN', 'ADMIN', 'USER'], // All roles can access dashboard
             path: '/dashboard'
+        },
+        {
+            icon: <FileText size={20} />,
+            label: 'My Reviews',
+            action: () => router.push('/reviews'),
+            roles: ['SUPERADMIN', 'ADMIN', 'USER'], // All roles can review documents
+            path: '/reviews'
         },
         {
             icon: <Bell size={20} />,

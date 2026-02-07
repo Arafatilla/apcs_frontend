@@ -2,7 +2,7 @@
  * API service layer for connecting to the APCS backend
  */
 
-const API_BASE_URL =
+export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
 // ═══════════════════════════════════════════════════════════════
@@ -1354,8 +1354,9 @@ class ApiService {
     });
   }
 
-  async getCreatedWorkflows(): Promise<ApiResponse<DocumentReviewWorkflow[]>> {
-    return this.request<DocumentReviewWorkflow[]>('/workflows/created');
+  async getCreatedWorkflows(spaceId?: string): Promise<ApiResponse<DocumentReviewWorkflow[]>> {
+    const url = spaceId ? `/workflows/created?spaceId=${spaceId}` : '/workflows/created';
+    return this.request<DocumentReviewWorkflow[]>(url);
   }
 
   async getAssignedWorkflows(): Promise<ApiResponse<DocumentReviewWorkflow[]>> {
@@ -1391,6 +1392,12 @@ class ApiService {
     return this.request<{ id: string; name: string; email: string; avatarUrl?: string }>('/workflows/invite-reviewer', {
       method: 'POST',
       body: JSON.stringify({ email, name })
+    });
+  }
+
+  async deleteWorkflow(workflowId: string): Promise<ApiResponse<{ message: string }>> {
+    return this.request<{ message: string }>(`/workflows/${workflowId}`, {
+      method: 'DELETE'
     });
   }
 
@@ -1555,11 +1562,12 @@ export interface DocumentReviewWorkflow {
   fileName: string;
   fileSize: number;
   mimeType: string;
+  spaceId?: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
   status: string; // derived from reviewers
-  reviewers: DocumentReviewer[];
+  reviewers?: DocumentReviewer[];
   creator?: User;
 }
 
@@ -1571,15 +1579,18 @@ export interface DocumentReviewer {
   viewedAt?: string;
   reviewedAt?: string;
   reviewer?: User;
+  comments?: ReviewComment[];
 }
 
 export interface ReviewComment {
   id: string;
   content: string;
-  authorId: string;
+  userId: string;
+  authorId?: string;
   parentId?: string;
   createdAt: string;
   author?: User;
+  replies?: ReviewComment[];
 }
 
 export interface CreateWorkflowData {
@@ -1589,6 +1600,7 @@ export interface CreateWorkflowData {
   fileName: string;
   fileSize: number;
   mimeType: string;
+  spaceId?: string;
   reviewerIds: string[];
 }
 
