@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Bell, Search, Settings, Crown, Shield, User } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
+import NotificationPanel from "./NotificationPanel";
 
 interface HeaderProps {
   showSearch?: boolean;
@@ -11,6 +12,7 @@ interface HeaderProps {
 
 const Header = ({ showSearch = false }: HeaderProps) => {
   const { user } = useAuth();
+  const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
 
   const getInitials = (name: string, email: string) => {
     if (name) {
@@ -54,14 +56,23 @@ const Header = ({ showSearch = false }: HeaderProps) => {
 
       {/* Right Actions */}
       <div className={`flex items-center space-x-4 ${!showSearch ? 'ml-auto' : ''}`}>
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-500 dark:text-zinc-400 relative"
-        >
-          <Bell size={20} />
-          <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-zinc-950"></span>
-        </motion.button>
+        <div className="relative">
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => setIsNotificationPanelOpen(!isNotificationPanelOpen)}
+            className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-500 dark:text-zinc-400 relative"
+          >
+            <Bell size={20} />
+            <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-zinc-950"></span>
+          </motion.button>
+          
+          {/* Notification Panel */}
+          <NotificationPanel
+            isOpen={isNotificationPanelOpen}
+            onClose={() => setIsNotificationPanelOpen(false)}
+          />
+        </div>
 
         <motion.button
           whileHover={{ scale: 1.05 }}

@@ -639,20 +639,6 @@ class ApiService {
       throw new Error("Failed to communicate with agent");
     }
   }
-
-  /**
-   * Get current session data
-   */
-  async getSession(): Promise<
-    ApiResponse<{
-      userId: string;
-      spaceId: string | null;
-      sprintId: string | null;
-      id: string;
-    }>
-  > {
-    return this.request("/session");
-  }
 }
 
 export const api = new ApiService();
