@@ -1,5 +1,5 @@
 "use client";
-
+//
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -240,11 +240,11 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
           columns: prev.columns.map((col) =>
             col.id === editingCard.columnId
               ? {
-                  ...col,
-                  cards: col.cards.map((c) =>
-                    c.id === editingCard.card.id ? res.data! : c
-                  ),
-                }
+                ...col,
+                cards: col.cards.map((c) =>
+                  c.id === editingCard.card.id ? res.data! : c
+                ),
+              }
               : col
           ),
         }));
@@ -445,20 +445,18 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 <button
                   key={sprint.id}
                   onClick={() => setSelectedSprintId(sprint.id)}
-                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${
-                    selectedSprintId === sprint.id
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${selectedSprintId === sprint.id
                       ? "bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-200 dark:shadow-indigo-900/30"
                       : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-indigo-300"
-                  }`}
+                    }`}
                 >
                   {getSprintStatusIcon(sprint.status)}
                   {sprint.name}
                   <span
-                    className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md ${
-                      selectedSprintId === sprint.id
+                    className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md ${selectedSprintId === sprint.id
                         ? "bg-white/20 text-white"
                         : getSprintStatusColor(sprint.status)
-                    }`}
+                      }`}
                   >
                     {sprint.status}
                   </span>
@@ -486,11 +484,10 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
           return (
             <div
               key={column.id}
-              className={`shrink-0 w-72 flex flex-col rounded-2xl transition-all duration-200 ${
-                isDropTarget
+              className={`shrink-0 w-72 flex flex-col rounded-2xl transition-all duration-200 ${isDropTarget
                   ? "bg-indigo-50 dark:bg-indigo-900/10 ring-2 ring-indigo-300 dark:ring-indigo-700"
                   : "bg-zinc-100/60 dark:bg-zinc-900/40"
-              }`}
+                }`}
               onDragOver={(e) => handleDragOver(e, column.id)}
               onDragLeave={handleDragLeave}
               onDrop={(e) => handleDrop(e, column.id)}
@@ -526,11 +523,10 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                     </h3>
                   )}
                   <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                      isOverWip
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${isOverWip
                         ? "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400"
                         : colors.badge
-                    }`}
+                      }`}
                   >
                     {column.cards.length}
                     {column.wipLimit ? `/${column.wipLimit}` : ""}
@@ -609,9 +605,8 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       )
                     }
                     onDragEnd={handleDragEnd}
-                    className={`group bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-800 transition-all ${
-                      dragCardId === card.id ? "opacity-40 scale-95" : ""
-                    }`}
+                    className={`group bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-800 transition-all ${dragCardId === card.id ? "opacity-40 scale-95" : ""
+                      }`}
                   >
                     {/* Card top bar */}
                     <div className="flex items-center justify-between mb-2">
