@@ -1,33 +1,22 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus,
   Trash2,
   Edit3,
   Hash,
-  X,
-  Check,
   GripVertical,
   ClipboardList,
-  User,
   ChevronDown,
   ChevronUp,
   ShieldAlert,
   Loader2,
 } from "lucide-react";
 import type { SpaceMember } from "@/lib/api";
-import {
-  BacklogState,
-  BacklogItem,
-  loadBacklog,
-  saveBacklog,
-  addBacklogItem,
-  removeBacklogItem,
-  updateBacklogItem,
-  reorderBacklogItem,
-} from "@/lib/backlog";
+import { api, type ApiBacklogItem } from "@/lib/api";
+import { reorderBacklogItem, type BacklogItem } from "@/lib/backlog";
 
 // ═══════════════════════════════════════════════════════════════
 // Props
@@ -48,14 +37,28 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
   currentUserName,
   currentUserScrumRole,
 }) => {
-  const [backlog, setBacklog] = useState<BacklogState>(() =>
-    loadBacklog(spaceId)
-  );
+  const [items, setItems] = useState<ApiBacklogItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Persist on change
+  const fetchBacklog = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.getSpaceBacklog(spaceId);
+      if (res.success && res.data) setItems(res.data);
+      else setItems([]);
+    } catch {
+      setError("Failed to load backlog");
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [spaceId]);
+
   useEffect(() => {
-    saveBacklog(spaceId, backlog);
-  }, [backlog, spaceId]);
+    fetchBacklog();
+  }, [fetchBacklog]);
 
   const isProductOwner = currentUserScrumRole === "PRODUCT_OWNER";
 
@@ -87,50 +90,60 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
 
   // ─── Handlers ────────────────────────────────────────────
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (!newTitle.trim()) return;
-    const member = members.find((m) => m.userId === newAssignee);
-    setBacklog((prev) =>
-      addBacklogItem(
-        prev,
-        newTitle.trim(),
-        currentUserId,
-        currentUserName,
-        newDesc.trim() || undefined,
-        newAssignee || undefined,
-        member?.user?.name
-      )
-    );
-    setNewTitle("");
-    setNewDesc("");
-    setNewAssignee("");
-    setShowAddForm(false);
+    try {
+      const res = await api.createBacklogItem(spaceId, {
+        title: newTitle.trim(),
+        description: newDesc.trim() || undefined,
+        assigneeId: newAssignee || undefined,
+      });
+      if (res.success && res.data) {
+        setItems((prev) => [...prev, res.data!]);
+        setNewTitle("");
+        setNewDesc("");
+        setNewAssignee("");
+        setShowAddForm(false);
+      }
+    } catch {
+      setError("Failed to create item");
+    }
   };
 
-  const handleDelete = (itemId: string) => {
+  const handleDelete = async (itemId: string) => {
     if (!confirm("Delete this backlog item?")) return;
-    setBacklog((prev) => removeBacklogItem(prev, itemId));
+    try {
+      const res = await api.deleteBacklogItem(spaceId, itemId);
+      if (res.success) setItems((prev) => prev.filter((i) => i.id !== itemId));
+    } catch {
+      setError("Failed to delete item");
+    }
   };
 
-  const openEdit = (item: BacklogItem) => {
+  const openEdit = (item: ApiBacklogItem) => {
     setEditingId(item.id);
     setEditTitle(item.title);
     setEditDesc(item.description || "");
     setEditAssignee(item.assigneeId || "");
   };
 
-  const handleEditSave = () => {
+  const handleEditSave = async () => {
     if (!editingId || !editTitle.trim()) return;
-    const member = members.find((m) => m.userId === editAssignee);
-    setBacklog((prev) =>
-      updateBacklogItem(prev, editingId, {
+    try {
+      const res = await api.updateBacklogItem(spaceId, editingId, {
         title: editTitle.trim(),
         description: editDesc.trim() || undefined,
         assigneeId: editAssignee || undefined,
-        assigneeName: member?.user?.name,
-      })
-    );
-    setEditingId(null);
+      });
+      if (res.success && res.data) {
+        setItems((prev) =>
+          prev.map((i) => (i.id === editingId ? res.data! : i))
+        );
+        setEditingId(null);
+      }
+    } catch {
+      setError("Failed to update item");
+    }
   };
 
   // Drag reorder
@@ -145,10 +158,24 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
     setDragOverIdx(idx);
   };
 
-  const handleDrop = (e: React.DragEvent, idx: number) => {
+  const handleDrop = async (e: React.DragEvent, idx: number) => {
     e.preventDefault();
-    if (dragItemId) {
-      setBacklog((prev) => reorderBacklogItem(prev, dragItemId, idx));
+    if (!dragItemId) {
+      setDragItemId(null);
+      setDragOverIdx(null);
+      return;
+    }
+    const reordered = reorderBacklogItem(
+      { items: items as BacklogItem[], nextSequence: 0 },
+      dragItemId,
+      idx
+    );
+    const itemIds = reordered.items.map((i) => i.id);
+    try {
+      const res = await api.reorderBacklog(spaceId, itemIds);
+      if (res.success && res.data) setItems(res.data);
+    } catch {
+      setError("Failed to reorder");
     }
     setDragItemId(null);
     setDragOverIdx(null);
@@ -170,6 +197,11 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
 
   return (
     <div>
+      {error && (
+        <div className="mb-4 px-4 py-2 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl text-sm text-red-700 dark:text-red-300">
+          {error}
+        </div>
+      )}
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
@@ -177,7 +209,7 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
             Product Backlog
           </h3>
           <span className="text-xs font-bold text-zinc-400 bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 rounded-lg">
-            {backlog.items.length} item{backlog.items.length !== 1 ? "s" : ""}
+            {items.length} item{items.length !== 1 ? "s" : ""}
           </span>
         </div>
 
@@ -287,7 +319,11 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
       </AnimatePresence>
 
       {/* Backlog List */}
-      {backlog.items.length === 0 ? (
+      {loading ? (
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+        </div>
+      ) : items.length === 0 ? (
         <div className="text-center py-16 bg-white dark:bg-zinc-900 rounded-3xl border border-dashed border-zinc-200 dark:border-zinc-800">
           <ClipboardList size={40} className="mx-auto text-zinc-300 mb-3" />
           <p className="text-zinc-500 font-medium">Product backlog is empty.</p>
@@ -299,7 +335,7 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
         </div>
       ) : (
         <div className="space-y-2">
-          {backlog.items.map((item, idx) => (
+          {items.map((item, idx) => (
             <motion.div
               key={item.id}
               layout

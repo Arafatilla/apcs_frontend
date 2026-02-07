@@ -151,3 +151,4 @@ const canManageSprints = isScrumMaster || isSpaceOwner || isSuperAdmin;
 - Always validate permissions on backend
 - Route guards are convenience, not protection
 - Real security happens in API endpoints
+

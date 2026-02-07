@@ -50,12 +50,65 @@ interface Space {
   name: string;
   methodology: "KANBAN" | "SCRUM";
   ownerId: string;
+  gitRepoUrl?: string | null;
   owner?: User;
   createdAt: string;
   members?: SpaceMember[];
   _count?: {
     members: number;
   };
+}
+
+// Git (GitHub) integration types
+export interface GitInfo {
+  gitRepoUrl: string | null;
+  owner: string | null;
+  repo: string | null;
+  /** false when GitHub returns 404/403 (repo not found or private without token) */
+  repoAccessible?: boolean;
+}
+
+export interface GitBranch {
+  name: string;
+  commitSha: string;
+  protected?: boolean;
+}
+
+export interface GitCommit {
+  sha: string;
+  message: string;
+  authorName: string;
+  authorDate: string;
+  htmlUrl: string;
+  /** Parent commit SHAs for graph layout */
+  parents: string[];
+}
+
+export interface GitPull {
+  number: number;
+  title: string;
+  state: string;
+  userLogin: string;
+  htmlUrl: string;
+}
+
+export interface GitCommitFile {
+  filename: string;
+  patch: string | null;
+  status: string;
+  additions: number;
+  deletions: number;
+  changes?: number;
+}
+
+export interface GitCommitDetail {
+  sha: string;
+  message: string;
+  authorName: string;
+  authorDate: string;
+  htmlUrl: string;
+  files: GitCommitFile[];
+  stats?: { additions: number; deletions: number; total: number };
 }
 
 interface CreateSpaceData {
@@ -136,6 +189,112 @@ interface CreateSprintData {
   goal?: string;
   startDate?: string;
   endDate?: string;
+}
+
+// Product Backlog (from API)
+export interface ApiBacklogItem {
+  id: string;
+  spaceId: string;
+  title: string;
+  description: string | null;
+  sequenceNumber: number;
+  position: number;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  createdById: string;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface CreateBacklogItemData {
+  title: string;
+  description?: string | null;
+  assigneeId?: string | null;
+}
+
+// Board (Kanban / Scrum)
+export interface ApiBoardCard {
+  id: string;
+  title: string;
+  description: string | null;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  sequenceNumber: number;
+  position: number;
+  createdAt: string;
+}
+
+export interface ApiBoardColumn {
+  id: string;
+  name: string;
+  wipLimit: number | null;
+  position: number;
+  cards: ApiBoardCard[];
+}
+
+export interface ApiBoardResponse {
+  columns: ApiBoardColumn[];
+  nextSequence: number;
+}
+
+export interface CreateBoardCardData {
+  columnId: string;
+  title: string;
+  description?: string | null;
+  assigneeId?: string | null;
+  sprintId?: string | null;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Folder & Document types (workspace-scoped; backend to implement)
+// Every document lives inside a folder inside a workspace.
+// ═══════════════════════════════════════════════════════════════
+
+export interface Folder {
+  id: string;
+  spaceId: string;
+  name: string;
+  parentId?: string | null;
+  createdAt: string;
+}
+
+export interface Document {
+  id: string;
+  folderId: string | null; // null = root-level document
+  name: string;
+  mimeType?: string | null;
+  size?: number | null;
+  url?: string | null;
+  createdAt: string;
+}
+
+export interface CreateFolderData {
+  name: string;
+  parentId?: string | null;
+}
+
+export interface CreateDocumentData {
+  name: string;
+  /** For .doc creation: optional initial content (plain text or base64) */
+  content?: string | null;
+  /** Optional external URL (e.g. Google Doc link); when set, document is a link to this URL */
+  url?: string | null;
+}
+
+// Google Docs integration helpers
+const GOOGLE_DOC_REGEX =
+  /^https:\/\/(?:www\.)?docs\.google\.com\/document\/d\/([a-zA-Z0-9_-]+)/;
+
+export function isGoogleDocUrl(url: string | null | undefined): boolean {
+  if (!url || typeof url !== "string") return false;
+  return GOOGLE_DOC_REGEX.test(url.trim());
+}
+
+/** Get embeddable preview URL for a Google Doc (for iframe). */
+export function getGoogleDocEmbedUrl(url: string): string {
+  const m = url.trim().match(GOOGLE_DOC_REGEX);
+  if (!m) return url;
+  return `https://docs.google.com/document/d/${m[1]}/preview`;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -432,6 +591,158 @@ class ApiService {
   }
 
   // ═══════════════════════════════════════════════════════════
+  // Folder endpoints (workspace-scoped; documents live in folders)
+  // ═══════════════════════════════════════════════════════════
+
+  async getSpaceFolders(spaceId: string): Promise<ApiResponse<Folder[]>> {
+    return this.request<Folder[]>(`/spaces/${spaceId}/folders`);
+  }
+
+  async createFolder(
+    spaceId: string,
+    data: CreateFolderData
+  ): Promise<ApiResponse<Folder>> {
+    return this.request<Folder>(`/spaces/${spaceId}/folders`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteFolder(
+    spaceId: string,
+    folderId: string
+  ): Promise<ApiResponse<void>> {
+    return this.request<void>(`/spaces/${spaceId}/folders/${folderId}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // Document endpoints (folder-scoped; upload or create .doc)
+  // ═══════════════════════════════════════════════════════════
+
+  async getFolderDocuments(
+    spaceId: string,
+    folderId: string
+  ): Promise<ApiResponse<Document[]>> {
+    return this.request<Document[]>(
+      `/spaces/${spaceId}/folders/${folderId}/documents`
+    );
+  }
+
+  /**
+   * Upload a file (multipart) into a folder in the workspace.
+   */
+  async uploadDocument(
+    spaceId: string,
+    folderId: string,
+    file: File
+  ): Promise<ApiResponse<Document>> {
+    const token = this.getToken();
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const headers: HeadersInit = {};
+    if (token) {
+      (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
+    }
+
+    const url = `${API_BASE_URL}/spaces/${spaceId}/folders/${folderId}/documents/upload`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+
+    const contentType = response.headers.get("content-type");
+    if (!contentType?.includes("application/json")) {
+      const text = await response.text();
+      throw new Error(text || "Upload failed");
+    }
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Upload failed");
+    return data;
+  }
+
+  /**
+   * Create a new document (e.g. .doc) in a folder with optional initial content.
+   */
+  async createDocument(
+    spaceId: string,
+    folderId: string,
+    data: CreateDocumentData
+  ): Promise<ApiResponse<Document>> {
+    return this.request<Document>(
+      `/spaces/${spaceId}/folders/${folderId}/documents`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    );
+  }
+
+  async deleteDocument(
+    spaceId: string,
+    folderId: string,
+    documentId: string
+  ): Promise<ApiResponse<void>> {
+    return this.request<void>(
+      `/spaces/${spaceId}/folders/${folderId}/documents/${documentId}`,
+      { method: "DELETE" }
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // Root-level documents (no folder selected = root)
+  // ═══════════════════════════════════════════════════════════
+
+  async getSpaceRootDocuments(spaceId: string): Promise<ApiResponse<Document[]>> {
+    return this.request<Document[]>(`/spaces/${spaceId}/documents`);
+  }
+
+  async createDocumentAtRoot(
+    spaceId: string,
+    data: CreateDocumentData
+  ): Promise<ApiResponse<Document>> {
+    return this.request<Document>(`/spaces/${spaceId}/documents`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async uploadDocumentAtRoot(
+    spaceId: string,
+    file: File
+  ): Promise<ApiResponse<Document>> {
+    const token = this.getToken();
+    const formData = new FormData();
+    formData.append("file", file);
+    const headers: HeadersInit = {};
+    if (token) {
+      (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
+    }
+    const url = `${API_BASE_URL}/spaces/${spaceId}/documents/upload`;
+    const response = await fetch(url, { method: "POST", headers, body: formData });
+    const contentType = response.headers.get("content-type");
+    if (!contentType?.includes("application/json")) {
+      const text = await response.text();
+      throw new Error(text || "Upload failed");
+    }
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Upload failed");
+    return data;
+  }
+
+  async deleteRootDocument(
+    spaceId: string,
+    documentId: string
+  ): Promise<ApiResponse<void>> {
+    return this.request<void>(`/spaces/${spaceId}/documents/${documentId}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
   // Space member endpoints
   // ═══════════════════════════════════════════════════════════
 
@@ -468,6 +779,187 @@ class ApiService {
     return this.request<void>(`/spaces/${spaceId}/members/${userId}`, {
       method: "DELETE",
     });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // Product Backlog
+  // ═══════════════════════════════════════════════════════════
+
+  async getSpaceBacklog(spaceId: string): Promise<ApiResponse<ApiBacklogItem[]>> {
+    return this.request<ApiBacklogItem[]>(`/spaces/${spaceId}/backlog`);
+  }
+
+  async createBacklogItem(
+    spaceId: string,
+    data: CreateBacklogItemData
+  ): Promise<ApiResponse<ApiBacklogItem>> {
+    return this.request<ApiBacklogItem>(`/spaces/${spaceId}/backlog`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateBacklogItem(
+    spaceId: string,
+    itemId: string,
+    data: Partial<CreateBacklogItemData>
+  ): Promise<ApiResponse<ApiBacklogItem>> {
+    return this.request<ApiBacklogItem>(`/spaces/${spaceId}/backlog/${itemId}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteBacklogItem(
+    spaceId: string,
+    itemId: string
+  ): Promise<ApiResponse<void>> {
+    return this.request<void>(`/spaces/${spaceId}/backlog/${itemId}`, {
+      method: "DELETE",
+    });
+  }
+
+  async reorderBacklog(
+    spaceId: string,
+    itemIds: string[]
+  ): Promise<ApiResponse<ApiBacklogItem[]>> {
+    return this.request<ApiBacklogItem[]>(`/spaces/${spaceId}/backlog/reorder`, {
+      method: "PATCH",
+      body: JSON.stringify({ itemIds }),
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // Board (Kanban / Scrum)
+  // ═══════════════════════════════════════════════════════════
+
+  async getBoard(
+    spaceId: string,
+    sprintId?: string | null
+  ): Promise<ApiResponse<ApiBoardResponse>> {
+    const qs = sprintId ? `?sprintId=${encodeURIComponent(sprintId)}` : "";
+    return this.request<ApiBoardResponse>(`/spaces/${spaceId}/board${qs}`);
+  }
+
+  async createBoardCard(
+    spaceId: string,
+    data: CreateBoardCardData
+  ): Promise<ApiResponse<ApiBoardCard>> {
+    return this.request<ApiBoardCard>(`/spaces/${spaceId}/board/cards`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateBoardCard(
+    spaceId: string,
+    taskId: string,
+    data: { title?: string; description?: string | null; assigneeId?: string | null }
+  ): Promise<ApiResponse<ApiBoardCard>> {
+    return this.request<ApiBoardCard>(`/spaces/${spaceId}/board/cards/${taskId}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async moveBoardCard(
+    spaceId: string,
+    taskId: string,
+    columnId: string,
+    position: number
+  ): Promise<ApiResponse<void>> {
+    return this.request<void>(`/spaces/${spaceId}/board/cards/${taskId}/move`, {
+      method: "PATCH",
+      body: JSON.stringify({ columnId, position }),
+    });
+  }
+
+  async deleteBoardCard(
+    spaceId: string,
+    taskId: string
+  ): Promise<ApiResponse<void>> {
+    return this.request<void>(`/spaces/${spaceId}/board/cards/${taskId}`, {
+      method: "DELETE",
+    });
+  }
+
+  async addBoardColumn(
+    spaceId: string,
+    data: { name: string; wipLimit?: number | null; sprintId?: string | null }
+  ): Promise<ApiResponse<ApiBoardColumn>> {
+    return this.request<ApiBoardColumn>(`/spaces/${spaceId}/board/columns`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async renameBoardColumn(
+    spaceId: string,
+    columnId: string,
+    name: string,
+    sprintId?: string | null
+  ): Promise<ApiResponse<void>> {
+    return this.request<void>(`/spaces/${spaceId}/board/columns/${columnId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name, sprintId: sprintId ?? undefined }),
+    });
+  }
+
+  async removeBoardColumn(
+    spaceId: string,
+    columnId: string,
+    sprintId?: string | null
+  ): Promise<ApiResponse<void>> {
+    const qs = sprintId ? `?sprintId=${encodeURIComponent(sprintId)}` : "";
+    return this.request<void>(`/spaces/${spaceId}/board/columns/${columnId}${qs}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // Git (GitHub) integration - read-only
+  // ═══════════════════════════════════════════════════════════
+
+  async getSpaceGit(spaceId: string): Promise<ApiResponse<GitInfo>> {
+    return this.request<GitInfo>(`/spaces/${spaceId}/git`);
+  }
+
+  async setSpaceGit(
+    spaceId: string,
+    data: { gitRepoUrl: string | null }
+  ): Promise<ApiResponse<{ gitRepoUrl: string | null; owner: string | null; repo: string | null }>> {
+    return this.request(`/spaces/${spaceId}/git`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getSpaceGitBranches(spaceId: string): Promise<ApiResponse<GitBranch[]>> {
+    return this.request<GitBranch[]>(`/spaces/${spaceId}/git/branches`);
+  }
+
+  async getSpaceGitCommits(
+    spaceId: string,
+    params?: { branch?: string; per_page?: number }
+  ): Promise<ApiResponse<GitCommit[]>> {
+    const searchParams = new URLSearchParams();
+    if (params?.branch) searchParams.set("branch", params.branch);
+    if (params?.per_page != null) searchParams.set("per_page", String(params.per_page));
+    const qs = searchParams.toString();
+    return this.request<GitCommit[]>(
+      `/spaces/${spaceId}/git/commits${qs ? `?${qs}` : ""}`
+    );
+  }
+
+  async getSpaceGitCommitDetail(
+    spaceId: string,
+    sha: string
+  ): Promise<ApiResponse<GitCommitDetail>> {
+    return this.request<GitCommitDetail>(`/spaces/${spaceId}/git/commits/${encodeURIComponent(sha)}`);
+  }
+
+  async getSpaceGitPulls(spaceId: string): Promise<ApiResponse<GitPull[]>> {
+    return this.request<GitPull[]>(`/spaces/${spaceId}/git/pulls`);
   }
 
   // ═══════════════════════════════════════════════════════════

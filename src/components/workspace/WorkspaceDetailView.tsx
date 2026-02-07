@@ -26,9 +26,31 @@ import {
   Rocket,
   StopCircle,
   X,
+  Folder as FolderIcon,
+  FileText,
+  Upload,
+  ExternalLink,
+  Presentation,
+  GitBranch,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { api, Space, SpaceMember, Sprint, Meeting, User } from "@/lib/api";
+import {
+  api,
+  Space,
+  SpaceMember,
+  Sprint,
+  Meeting,
+  User,
+  Folder,
+  Document,
+  isGoogleDocUrl,
+  getGoogleDocEmbedUrl,
+  type GitInfo,
+  type GitBranch as GitBranchType,
+  type GitCommit,
+  type GitPull,
+  type GitCommitDetail,
+} from "@/lib/api";
 import Header from "@/components/layout/Header";
 import KanbanBoard from "@/components/workspace/KanbanBoard";
 import ProductBacklog from "@/components/workspace/ProductBacklog";
@@ -55,8 +77,46 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<
-    "board" | "backlog" | "members" | "sprints" | "meetings" | null
+    "board" | "backlog" | "members" | "sprints" | "meetings" | "documents" | "repository" | null
   >(null);
+
+  // Repository (Git) tab state
+  const [gitInfo, setGitInfo] = useState<GitInfo | null>(null);
+  const [gitBranches, setGitBranches] = useState<GitBranchType[]>([]);
+  const [gitCommits, setGitCommits] = useState<GitCommit[]>([]);
+  const [gitPulls, setGitPulls] = useState<GitPull[]>([]);
+  const [gitLoading, setGitLoading] = useState(false);
+  const [gitBranchSelect, setGitBranchSelect] = useState<string>("");
+  const [gitLinkUrl, setGitLinkUrl] = useState("");
+  const [savingGitLink, setSavingGitLink] = useState(false);
+  const [commitDetail, setCommitDetail] = useState<GitCommitDetail | null>(null);
+  const [commitDetailLoading, setCommitDetailLoading] = useState(false);
+  const [gitCommitViewMode, setGitCommitViewMode] = useState<"list" | "graph">("graph");
+
+  // Documents: folders live inside workspace; every document is inside a folder
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [documents, setDocuments] = useState<Document[]>([]);
+  const [rootDocuments, setRootDocuments] = useState<Document[]>([]);
+  const [foldersLoading, setFoldersLoading] = useState(false);
+  const [documentsLoading, setDocumentsLoading] = useState(false);
+  const [rootDocumentsLoading, setRootDocumentsLoading] = useState(false);
+  const [showCreateFolder, setShowCreateFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [showCreateDoc, setShowCreateDoc] = useState(false);
+  const [newDocName, setNewDocName] = useState("");
+  const [creatingDoc, setCreatingDoc] = useState(false);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [deletingFolderId, setDeletingFolderId] = useState<string | null>(null);
+  const [deletingDocId, setDeletingDocId] = useState<string | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  // Google Doc: add link modal + embed viewer
+  const [showAddGoogleDoc, setShowAddGoogleDoc] = useState(false);
+  const [googleDocUrl, setGoogleDocUrl] = useState("");
+  const [googleDocName, setGoogleDocName] = useState("");
+  const [creatingGoogleDoc, setCreatingGoogleDoc] = useState(false);
+  const [docForEmbed, setDocForEmbed] = useState<Document | null>(null);
 
   // Session state for chatbot
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -203,6 +263,164 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
       fetchWorkspace();
     }
   }, [authLoading, currentUser, fetchWorkspace]);
+
+  // Fetch folders when Documents tab is active (backend: folders inside workspace)
+  const fetchFolders = useCallback(async () => {
+    setFoldersLoading(true);
+    try {
+      const res = await api.getSpaceFolders(workspaceId);
+      if (res.success && res.data) setFolders(res.data);
+      else setFolders([]);
+    } catch {
+      setFolders([]);
+    } finally {
+      setFoldersLoading(false);
+    }
+  }, [workspaceId]);
+
+  // Fetch documents for selected folder (backend: documents inside folder)
+  const fetchFolderDocuments = useCallback(
+    async (folderId: string) => {
+      setDocumentsLoading(true);
+      try {
+        const res = await api.getFolderDocuments(workspaceId, folderId);
+        if (res.success && res.data) setDocuments(res.data);
+        else setDocuments([]);
+      } catch {
+        setDocuments([]);
+      } finally {
+        setDocumentsLoading(false);
+      }
+    },
+    [workspaceId]
+  );
+
+  // Fetch root-level documents (no folder = root)
+  const fetchRootDocuments = useCallback(async () => {
+    setRootDocumentsLoading(true);
+    try {
+      const res = await api.getSpaceRootDocuments(workspaceId);
+      if (res.success && res.data) setRootDocuments(res.data);
+      else setRootDocuments([]);
+    } catch {
+      setRootDocuments([]);
+    } finally {
+      setRootDocumentsLoading(false);
+    }
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (activeTab === "documents") fetchFolders();
+  }, [activeTab, fetchFolders]);
+
+  // Fetch Git repo data when Repository tab is active
+  const fetchGitData = useCallback(async () => {
+    setGitLoading(true);
+    try {
+      const [infoRes, branchesRes, commitsRes, pullsRes] = await Promise.all([
+        api.getSpaceGit(workspaceId),
+        api.getSpaceGitBranches(workspaceId),
+        api.getSpaceGitCommits(workspaceId, { per_page: 20 }),
+        api.getSpaceGitPulls(workspaceId),
+      ]);
+      if (infoRes.success && infoRes.data) {
+        setGitInfo(infoRes.data);
+      } else {
+        setGitInfo({ gitRepoUrl: null, owner: null, repo: null });
+      }
+      if (branchesRes.success && branchesRes.data) {
+        setGitBranches(branchesRes.data);
+        if (branchesRes.data.length) setGitBranchSelect(branchesRes.data[0].name);
+      }
+      if (commitsRes.success && commitsRes.data) setGitCommits(commitsRes.data);
+      if (pullsRes.success && pullsRes.data) setGitPulls(pullsRes.data);
+    } catch {
+      setGitInfo({ gitRepoUrl: null, owner: null, repo: null });
+      setGitBranches([]);
+      setGitCommits([]);
+      setGitPulls([]);
+    } finally {
+      setGitLoading(false);
+    }
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (activeTab === "repository") fetchGitData();
+  }, [activeTab, fetchGitData]);
+
+  const fetchGitCommitsForBranch = useCallback(
+    async (branch: string) => {
+      const res = await api.getSpaceGitCommits(workspaceId, { branch, per_page: 20 });
+      if (res.success && res.data) setGitCommits(res.data);
+    },
+    [workspaceId]
+  );
+
+  // Compute lane index per commit for graph (oldest-first then assign lanes)
+  const gitCommitLanes = React.useMemo(() => {
+    const commits = [...gitCommits].reverse();
+    const shaSet = new Set(gitCommits.map((c) => c.sha));
+    const children = new Map<string, GitCommit[]>();
+    commits.forEach((c) => {
+      (c.parents ?? []).forEach((p) => {
+        if (!shaSet.has(p)) return;
+        if (!children.has(p)) children.set(p, []);
+        children.get(p)!.push(c);
+      });
+    });
+    const lanes = new Map<string, number>();
+    let nextLane = 0;
+    commits.forEach((c) => {
+      const parents = c.parents ?? [];
+      if (parents.length === 0) {
+        lanes.set(c.sha, 0);
+        return;
+      }
+      if (parents.length >= 2) {
+        lanes.set(c.sha, lanes.get(parents[0]) ?? 0);
+        return;
+      }
+      const p = parents[0];
+      const siblings = children.get(p) ?? [];
+      const idx = siblings.findIndex((s) => s.sha === c.sha);
+      if (idx <= 0) {
+        lanes.set(c.sha, lanes.get(p) ?? nextLane++);
+      } else {
+        lanes.set(c.sha, nextLane++);
+      }
+    });
+    return lanes;
+  }, [gitCommits]);
+
+  const formatRelativeTime = (dateStr: string) => {
+    const d = new Date(dateStr).getTime();
+    const now = Date.now();
+    const s = Math.floor((now - d) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+    if (s < 86400 * 2) return `${Math.floor(s / 86400)}d ago`;
+    if (s < 86400 * 14) return `${Math.floor(s / 86400 / 7)}w ago`;
+    if (s < 86400 * 60) return `${Math.floor(s / 86400 / 30)} mo ago`;
+    return `${Math.floor(s / 86400 / 365)}y ago`;
+  };
+
+  const GRAPH_LANE_COLORS = [
+    "#38bdf8", // sky (main line)
+    "#a78bfa", // violet
+    "#34d399", // emerald
+    "#fbbf24", // amber
+    "#f472b6", // pink
+  ];
+  const getLaneColor = (lane: number) => GRAPH_LANE_COLORS[lane % GRAPH_LANE_COLORS.length];
+
+  useEffect(() => {
+    if (selectedFolderId) {
+      fetchFolderDocuments(selectedFolderId);
+    } else {
+      setDocuments([]);
+      if (activeTab === "documents") fetchRootDocuments();
+    }
+  }, [selectedFolderId, fetchFolderDocuments, activeTab, fetchRootDocuments]);
 
   const fetchAvailableUsers = async () => {
     setLoadingUsers(true);
@@ -351,6 +569,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
   const isSpaceOwner = workspace?.ownerId === currentUser?.id;
   const isSuperAdmin = currentUser?.role === "SUPERADMIN";
   const canManageSprints = isScrumMaster || isSpaceOwner || isSuperAdmin;
+  const canManageGitLink = currentUser?.role === "SUPERADMIN" || currentUser?.role === "ADMIN";
 
   // ─── Sprint handlers ──────────────────────────────────────
 
@@ -672,6 +891,31 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                   </button>
                 </>
               )}
+              {/* Documents: every document is inside a folder inside the workspace */}
+              <button
+                onClick={() => setActiveTab("documents")}
+                className={`px-5 py-2 rounded-xl text-sm font-bold transition-colors ${
+                  activeTab === "documents"
+                    ? "bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                    : "text-zinc-500 hover:text-zinc-700"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <FolderIcon size={16} /> Documents
+                </span>
+              </button>
+              <button
+                onClick={() => setActiveTab("repository")}
+                className={`px-5 py-2 rounded-xl text-sm font-bold transition-colors ${
+                  activeTab === "repository"
+                    ? "bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                    : "text-zinc-500 hover:text-zinc-700"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <GitBranch size={16} /> Repository
+                </span>
+              </button>
             </div>
 
             {/* Tab Content */}
@@ -1194,9 +1438,990 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                   )}
                 </div>
               )}
+
+              {/* Documents Tab: folders in workspace; every document inside a folder */}
+              {activeTab === "documents" && (
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between flex-wrap gap-3">
+                    <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                      Workspace documents
+                    </h3>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          setShowCreateDoc(true);
+                          setNewDocName("");
+                        }}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold transition-colors"
+                      >
+                        <FileText size={16} />
+                        Create doc
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowCreateFolder(true);
+                          setNewFolderName("");
+                        }}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-zinc-200 dark:bg-zinc-700 hover:bg-zinc-300 dark:hover:bg-zinc-600 text-zinc-900 dark:text-zinc-100 rounded-xl text-sm font-bold transition-colors"
+                      >
+                        <Plus size={16} />
+                        New folder
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Create folder */}
+                  <AnimatePresence>
+                    {showCreateFolder && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex items-center gap-3">
+                          <input
+                            value={newFolderName}
+                            onChange={(e) => setNewFolderName(e.target.value)}
+                            placeholder="Folder name"
+                            className="flex-1 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                          <button
+                            onClick={async () => {
+                              if (!newFolderName.trim()) return;
+                              setCreatingFolder(true);
+                              try {
+                                const res = await api.createFolder(workspaceId, {
+                                  name: newFolderName.trim(),
+                                });
+                                if (res.success && res.data) {
+                                  setFolders((prev) => [...prev, res.data!]);
+                                  setShowCreateFolder(false);
+                                  setNewFolderName("");
+                                }
+                              } catch (e) {
+                                alert(e instanceof Error ? e.message : "Failed to create folder");
+                              } finally {
+                                setCreatingFolder(false);
+                              }
+                            }}
+                            disabled={!newFolderName.trim() || creatingFolder}
+                            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold"
+                          >
+                            {creatingFolder ? <Loader2 size={16} className="animate-spin" /> : "Create"}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setShowCreateFolder(false);
+                              setNewFolderName("");
+                            }}
+                            className="p-2 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl"
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {/* Folders list */}
+                    <div className="md:col-span-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+                      <h4 className="text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-3">
+                        Folders
+                      </h4>
+                      {foldersLoading ? (
+                        <div className="flex justify-center py-8">
+                          <Loader2 size={24} className="animate-spin text-indigo-600" />
+                        </div>
+                      ) : folders.length === 0 ? (
+                        <p className="text-sm text-zinc-500 py-4">
+                          No folders yet. Create one to add documents.
+                        </p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {folders.map((folder) => (
+                            <li key={folder.id} className="flex items-center gap-2 group">
+                              <button
+                                onClick={() =>
+                                  setSelectedFolderId(selectedFolderId === folder.id ? null : folder.id)
+                                }
+                                className={`flex-1 flex items-center gap-2 px-3 py-2 rounded-xl text-left text-sm font-medium transition-colors ${
+                                  selectedFolderId === folder.id
+                                    ? "bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
+                                    : "hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
+                                }`}
+                              >
+                                <FolderIcon size={16} />
+                                {folder.name}
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  if (!confirm(`Delete folder "${folder.name}" and its contents?`)) return;
+                                  setDeletingFolderId(folder.id);
+                                  try {
+                                    await api.deleteFolder(workspaceId, folder.id);
+                                    setFolders((prev) => prev.filter((f) => f.id !== folder.id));
+                                    if (selectedFolderId === folder.id) setSelectedFolderId(null);
+                                  } catch (e) {
+                                    alert(e instanceof Error ? e.message : "Failed to delete folder");
+                                  } finally {
+                                    setDeletingFolderId(null);
+                                  }
+                                }}
+                                disabled={deletingFolderId === folder.id}
+                                className="p-1.5 text-zinc-400 hover:text-red-500 rounded-lg opacity-0 group-hover:opacity-100"
+                              >
+                                {deletingFolderId === folder.id ? (
+                                  <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                  <Trash2 size={14} />
+                                )}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    {/* Documents: root (no folder) or selected folder */}
+                    <div className="md:col-span-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+                      <div className="flex items-center justify-between mb-4">
+                        <h4 className="text-sm font-bold text-zinc-700 dark:text-zinc-300">
+                          {selectedFolderId ? "Documents in folder" : "Root (workspace documents)"}
+                        </h4>
+                        <div className="flex items-center gap-2">
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              setUploadingDoc(true);
+                              try {
+                                if (selectedFolderId) {
+                                  const res = await api.uploadDocument(
+                                    workspaceId,
+                                    selectedFolderId,
+                                    file
+                                  );
+                                  if (res.success && res.data)
+                                    setDocuments((prev) => [...prev, res.data!]);
+                                } else {
+                                  const res = await api.uploadDocumentAtRoot(workspaceId, file);
+                                  if (res.success && res.data)
+                                    setRootDocuments((prev) => [...prev, res.data!]);
+                                }
+                              } catch (err) {
+                                alert(err instanceof Error ? err.message : "Upload failed");
+                              } finally {
+                                setUploadingDoc(false);
+                                e.target.value = "";
+                              }
+                            }}
+                          />
+                          <button
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={uploadingDoc}
+                            className="inline-flex items-center gap-2 px-3 py-2 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-xl text-sm font-medium"
+                          >
+                            {uploadingDoc ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <Upload size={14} />
+                            )}
+                            Upload
+                          </button>
+                          <button
+                            onClick={() => {
+                              setShowCreateDoc(true);
+                              setNewDocName("");
+                            }}
+                            className="inline-flex items-center gap-2 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium"
+                          >
+                            <Plus size={14} />
+                            Create .doc
+                          </button>
+                          <button
+                            onClick={() => {
+                              setShowAddGoogleDoc(true);
+                              setGoogleDocUrl("");
+                              setGoogleDocName("");
+                            }}
+                            className="inline-flex items-center gap-2 px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-600 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 rounded-xl text-sm font-medium"
+                          >
+                            <Presentation size={14} />
+                            Add Google Doc
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Add Google Doc modal */}
+                      <AnimatePresence>
+                        {showAddGoogleDoc && (
+                          <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="mb-4 p-4 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-3"
+                          >
+                            <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                              Paste a Google Docs link to add it {selectedFolderId ? "to this folder" : "to root"}.
+                            </p>
+                            <input
+                              value={googleDocUrl}
+                              onChange={(e) => setGoogleDocUrl(e.target.value)}
+                              placeholder="https://docs.google.com/document/d/..."
+                              className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-sm"
+                            />
+                            <input
+                              value={googleDocName}
+                              onChange={(e) => setGoogleDocName(e.target.value)}
+                              placeholder="Display name (optional)"
+                              className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-sm"
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={async () => {
+                                  const url = googleDocUrl.trim();
+                                  if (!url || !isGoogleDocUrl(url)) {
+                                    alert("Please enter a valid Google Docs URL.");
+                                    return;
+                                  }
+                                  const name = googleDocName.trim() || "Google Doc";
+                                  setCreatingGoogleDoc(true);
+                                  try {
+                                    if (selectedFolderId) {
+                                      const res = await api.createDocument(
+                                        workspaceId,
+                                        selectedFolderId,
+                                        { name, url }
+                                      );
+                                      if (res.success && res.data) {
+                                        setDocuments((prev) => [...prev, res.data!]);
+                                        setShowAddGoogleDoc(false);
+                                        setGoogleDocUrl("");
+                                        setGoogleDocName("");
+                                      }
+                                    } else {
+                                      const res = await api.createDocumentAtRoot(workspaceId, { name, url });
+                                      if (res.success && res.data) {
+                                        setRootDocuments((prev) => [...prev, res.data!]);
+                                        setShowAddGoogleDoc(false);
+                                        setGoogleDocUrl("");
+                                        setGoogleDocName("");
+                                      }
+                                    }
+                                  } catch (e) {
+                                    alert(
+                                      e instanceof Error
+                                        ? e.message
+                                        : "Failed to add Google Doc. Ensure the backend supports document creation with url."
+                                    );
+                                  } finally {
+                                    setCreatingGoogleDoc(false);
+                                  }
+                                }}
+                                disabled={creatingGoogleDoc}
+                                className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-bold disabled:opacity-50"
+                              >
+                                {creatingGoogleDoc ? (
+                                  <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                  "Add"
+                                )}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setShowAddGoogleDoc(false);
+                                  setGoogleDocUrl("");
+                                  setGoogleDocName("");
+                                }}
+                                className="p-2 text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded-lg"
+                              >
+                                <X size={16} />
+                              </button>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+
+                      {/* Create .doc modal */}
+                      <AnimatePresence>
+                        {showCreateDoc && (
+                          <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="mb-4 p-4 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center gap-3"
+                          >
+                            <input
+                              value={newDocName}
+                              onChange={(e) => setNewDocName(e.target.value)}
+                              placeholder="Document name (e.g. report.doc)"
+                              className="flex-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-sm"
+                            />
+                            <button
+                              onClick={async () => {
+                                const name = newDocName.trim()
+                                  ? newDocName.trim().endsWith(".doc")
+                                    ? newDocName.trim()
+                                    : `${newDocName.trim()}.doc`
+                                  : "document.doc";
+                                setCreatingDoc(true);
+                                try {
+                                  if (selectedFolderId) {
+                                    const res = await api.createDocument(
+                                      workspaceId,
+                                      selectedFolderId,
+                                      { name }
+                                    );
+                                    if (res.success && res.data) {
+                                      setDocuments((prev) => [...prev, res.data!]);
+                                      setShowCreateDoc(false);
+                                      setNewDocName("");
+                                    }
+                                  } else {
+                                    const res = await api.createDocumentAtRoot(workspaceId, { name });
+                                    if (res.success && res.data) {
+                                      setRootDocuments((prev) => [...prev, res.data!]);
+                                      setShowCreateDoc(false);
+                                      setNewDocName("");
+                                    }
+                                  }
+                                } catch (e) {
+                                  alert(e instanceof Error ? e.message : "Failed to create document");
+                                } finally {
+                                  setCreatingDoc(false);
+                                }
+                              }}
+                              disabled={creatingDoc}
+                              className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-bold disabled:opacity-50"
+                            >
+                              {creatingDoc ? <Loader2 size={14} className="animate-spin" /> : "Create"}
+                            </button>
+                            <button
+                              onClick={() => {
+                                setShowCreateDoc(false);
+                                setNewDocName("");
+                              }}
+                              className="p-2 text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded-lg"
+                            >
+                              <X size={16} />
+                            </button>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+
+                      {selectedFolderId
+                        ? (documentsLoading ? (
+                            <div className="flex justify-center py-8">
+                              <Loader2 size={24} className="animate-spin text-indigo-600" />
+                            </div>
+                          ) : documents.length === 0 ? (
+                            <p className="text-sm text-zinc-500 py-8 text-center">
+                              No documents. Upload a file or create a .doc.
+                            </p>
+                          ) : (
+                            <ul className="space-y-2">
+                              {documents.map((doc) => (
+                                <li
+                                  key={doc.id}
+                                  className="flex items-center gap-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 group"
+                                >
+                                  {isGoogleDocUrl(doc.url) ? (
+                                    <Presentation size={18} className="text-blue-600 dark:text-blue-400" />
+                                  ) : (
+                                    <FileText size={18} className="text-zinc-500" />
+                                  )}
+                                  <span className="flex-1 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                                    {doc.name}
+                                  </span>
+                                  {doc.size != null && !doc.url && (
+                                    <span className="text-xs text-zinc-400">
+                                      {(doc.size / 1024).toFixed(1)} KB
+                                    </span>
+                                  )}
+                                  {isGoogleDocUrl(doc.url) && doc.url && (
+                                    <div className="flex items-center gap-1">
+                                      <button
+                                        onClick={() => window.open(doc.url!, "_blank", "noopener")}
+                                        className="p-1.5 text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                                        title="Open in new tab"
+                                      >
+                                        <ExternalLink size={14} />
+                                      </button>
+                                      <button
+                                        onClick={() => setDocForEmbed(doc)}
+                                        className="p-1.5 text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                                        title="View embedded"
+                                      >
+                                        <Presentation size={14} />
+                                      </button>
+                                    </div>
+                                  )}
+                                  <button
+                                    onClick={async () => {
+                                      if (!confirm(`Delete "${doc.name}"?`)) return;
+                                      setDeletingDocId(doc.id);
+                                      try {
+                                        await api.deleteDocument(
+                                          workspaceId,
+                                          selectedFolderId,
+                                          doc.id
+                                        );
+                                        setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
+                                      } catch (e) {
+                                        alert(e instanceof Error ? e.message : "Failed to delete");
+                                      } finally {
+                                        setDeletingDocId(null);
+                                      }
+                                    }}
+                                    disabled={deletingDocId === doc.id}
+                                    className="p-1.5 text-zinc-400 hover:text-red-500 rounded-lg opacity-0 group-hover:opacity-100"
+                                  >
+                                    {deletingDocId === doc.id ? (
+                                      <Loader2 size={14} className="animate-spin" />
+                                    ) : (
+                                      <Trash2 size={14} />
+                                    )}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          ))
+                        : (rootDocumentsLoading ? (
+                            <div className="flex justify-center py-8">
+                              <Loader2 size={24} className="animate-spin text-indigo-600" />
+                            </div>
+                          ) : rootDocuments.length === 0 ? (
+                            <p className="text-sm text-zinc-500 py-8 text-center">
+                              No documents at root. Upload a file, create a .doc, or add a Google Doc.
+                            </p>
+                          ) : (
+                            <ul className="space-y-2">
+                              {rootDocuments.map((doc) => (
+                                <li
+                                  key={doc.id}
+                                  className="flex items-center gap-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 group"
+                                >
+                                  {isGoogleDocUrl(doc.url) ? (
+                                    <Presentation size={18} className="text-blue-600 dark:text-blue-400" />
+                                  ) : (
+                                    <FileText size={18} className="text-zinc-500" />
+                                  )}
+                                  <span className="flex-1 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                                    {doc.name}
+                                  </span>
+                                  {doc.size != null && !doc.url && (
+                                    <span className="text-xs text-zinc-400">
+                                      {(doc.size / 1024).toFixed(1)} KB
+                                    </span>
+                                  )}
+                                  {isGoogleDocUrl(doc.url) && doc.url && (
+                                    <div className="flex items-center gap-1">
+                                      <button
+                                        onClick={() => window.open(doc.url!, "_blank", "noopener")}
+                                        className="p-1.5 text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                                        title="Open in new tab"
+                                      >
+                                        <ExternalLink size={14} />
+                                      </button>
+                                      <button
+                                        onClick={() => setDocForEmbed(doc)}
+                                        className="p-1.5 text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                                        title="View embedded"
+                                      >
+                                        <Presentation size={14} />
+                                      </button>
+                                    </div>
+                                  )}
+                                  <button
+                                    onClick={async () => {
+                                      if (!confirm(`Delete "${doc.name}"?`)) return;
+                                      setDeletingDocId(doc.id);
+                                      try {
+                                        await api.deleteRootDocument(workspaceId, doc.id);
+                                        setRootDocuments((prev) => prev.filter((d) => d.id !== doc.id));
+                                      } catch (e) {
+                                        alert(e instanceof Error ? e.message : "Failed to delete");
+                                      } finally {
+                                        setDeletingDocId(null);
+                                      }
+                                    }}
+                                    disabled={deletingDocId === doc.id}
+                                    className="p-1.5 text-zinc-400 hover:text-red-500 rounded-lg opacity-0 group-hover:opacity-100"
+                                  >
+                                    {deletingDocId === doc.id ? (
+                                      <Loader2 size={14} className="animate-spin" />
+                                    ) : (
+                                      <Trash2 size={14} />
+                                    )}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Repository (Git) Tab */}
+              {activeTab === "repository" && (
+                <div className="space-y-6">
+                  <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                    GitHub repository
+                  </h3>
+                  {gitLoading ? (
+                    <div className="flex justify-center py-16">
+                      <Loader2 size={32} className="animate-spin text-indigo-600" />
+                    </div>
+                  ) : !gitInfo?.gitRepoUrl ? (
+                    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 max-w-xl">
+                      {canManageGitLink ? (
+                        <>
+                          <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-3">
+                            Link a GitHub repository to view branches, commits, and open PRs.
+                          </p>
+                          <div className="flex flex-col sm:flex-row gap-3">
+                            <input
+                              value={gitLinkUrl}
+                              onChange={(e) => setGitLinkUrl(e.target.value)}
+                              placeholder="https://github.com/owner/repo"
+                              className="flex-1 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-2.5 text-sm"
+                            />
+                            <button
+                              onClick={async () => {
+                                const url = gitLinkUrl.trim();
+                                if (!url) {
+                                  alert("Enter a GitHub repository URL.");
+                                  return;
+                                }
+                                setSavingGitLink(true);
+                                try {
+                                  const res = await api.setSpaceGit(workspaceId, { gitRepoUrl: url });
+                                  if (res.success) {
+                                    setGitLinkUrl("");
+                                    await fetchGitData();
+                                  } else {
+                                    alert(res.message || "Failed to link repository");
+                                  }
+                                } catch (e) {
+                                  alert(e instanceof Error ? e.message : "Failed to link repository");
+                                } finally {
+                                  setSavingGitLink(false);
+                                }
+                              }}
+                              disabled={savingGitLink}
+                              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold"
+                            >
+                              {savingGitLink ? <Loader2 size={16} className="animate-spin inline" /> : "Link repository"}
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                          No repository linked. Only admins can link a GitHub repository to this workspace.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {gitInfo.repoAccessible === false && (
+                        <div className="rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 p-4">
+                          <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
+                            Repository not accessible. Branches, commits, and PRs could not be loaded.
+                          </p>
+                          <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                            The repo may not exist at this path, or it is private. For private repos, set{" "}
+                            <code className="bg-amber-100 dark:bg-amber-900/50 px-1 rounded">GITHUB_TOKEN</code> in
+                            the backend <code className="bg-amber-100 dark:bg-amber-900/50 px-1 rounded">.env</code>{" "}
+                            (create a token at GitHub → Settings → Developer settings → Personal access tokens, with{" "}
+                            <code className="bg-amber-100 dark:bg-amber-900/50 px-1 rounded">repo</code> scope) and
+                            restart the server.
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between flex-wrap gap-3">
+                        <a
+                          href={gitInfo.gitRepoUrl ?? "#"}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-medium hover:underline"
+                        >
+                          <GitBranch size={18} />
+                          {gitInfo.owner}/{gitInfo.repo}
+                          <ExternalLink size={14} />
+                        </a>
+                        {canManageGitLink && (
+                          <button
+                            onClick={async () => {
+                              if (!confirm("Unlink this GitHub repository from the workspace?")) return;
+                              setSavingGitLink(true);
+                              try {
+                                const res = await api.setSpaceGit(workspaceId, { gitRepoUrl: null });
+                                if (res.success) await fetchGitData();
+                                else alert(res.message || "Failed to unlink");
+                              } catch (e) {
+                                alert(e instanceof Error ? e.message : "Failed to unlink repository");
+                              } finally {
+                                setSavingGitLink(false);
+                              }
+                            }}
+                            disabled={savingGitLink}
+                            className="px-3 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400 border border-zinc-300 dark:border-zinc-600 hover:border-red-300 dark:hover:border-red-800 rounded-xl transition-colors disabled:opacity-50"
+                          >
+                            {savingGitLink ? <Loader2 size={14} className="animate-spin inline" /> : "Unlink"}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+                          <h4 className="text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-3">
+                            Branches
+                          </h4>
+                          {gitBranches.length === 0 ? (
+                            <p className="text-sm text-zinc-500">No branches</p>
+                          ) : (
+                            <ul className="space-y-1.5 max-h-48 overflow-y-auto">
+                              {gitBranches.map((b) => (
+                                <li key={b.name} className="flex items-center gap-2 text-sm">
+                                  <GitBranch size={14} className="text-zinc-400" />
+                                  <span className="font-mono text-zinc-800 dark:text-zinc-200">{b.name}</span>
+                                  {b.protected && (
+                                    <span className="text-xs text-zinc-400">protected</span>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+
+                        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+                          <h4 className="text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-3">
+                            Open pull requests
+                          </h4>
+                          {gitPulls.length === 0 ? (
+                            <p className="text-sm text-zinc-500">No open PRs</p>
+                          ) : (
+                            <ul className="space-y-2 max-h-48 overflow-y-auto">
+                              {gitPulls.map((p) => (
+                                <li key={p.number}>
+                                  <a
+                                    href={p.htmlUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-2 text-sm text-indigo-600 dark:text-indigo-400 hover:underline"
+                                  >
+                                    <span className="font-bold">#{p.number}</span>
+                                    <span className="truncate">{p.title}</span>
+                                    <span className="text-zinc-400">by {p.userLogin}</span>
+                                    <ExternalLink size={12} />
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+                        <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+                          <h4 className="text-sm font-bold text-zinc-700 dark:text-zinc-300">
+                            Recent commits
+                          </h4>
+                          <div className="flex items-center gap-2">
+                            {gitBranches.length > 0 && (
+                              <select
+                                value={gitBranchSelect}
+                                onChange={(e) => {
+                                  const branch = e.target.value;
+                                  setGitBranchSelect(branch);
+                                  fetchGitCommitsForBranch(branch);
+                                }}
+                                className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-1.5 text-sm"
+                              >
+                                {gitBranches.map((b) => (
+                                  <option key={b.name} value={b.name}>
+                                    {b.name}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            <div className="flex rounded-lg border border-zinc-200 dark:border-zinc-700 overflow-hidden">
+                              <button
+                                type="button"
+                                onClick={() => setGitCommitViewMode("list")}
+                                className={`px-3 py-1.5 text-xs font-medium ${gitCommitViewMode === "list" ? "bg-zinc-200 dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100" : "bg-transparent text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
+                              >
+                                List
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setGitCommitViewMode("graph")}
+                                className={`px-3 py-1.5 text-xs font-medium ${gitCommitViewMode === "graph" ? "bg-zinc-200 dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100" : "bg-transparent text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
+                              >
+                                Graph
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                        {gitCommits.length === 0 ? (
+                          <p className="text-sm text-zinc-500">No commits</p>
+                        ) : gitCommitViewMode === "graph" ? (
+                          <div className="max-h-96 overflow-y-auto">
+                            <div className="flex items-center gap-2 mb-2 text-sm text-zinc-500 dark:text-zinc-400">
+                              <span className="font-medium text-zinc-700 dark:text-zinc-300">// {gitBranchSelect || "main"}</span>
+                            </div>
+                            <div className="flex gap-0 min-w-full">
+                              <div className="shrink-0 pt-1.5">
+                                <svg
+                                  width={Math.max(24, (Math.max(0, ...Array.from(gitCommitLanes.values())) + 1) * 24)}
+                                  height={gitCommits.length * 32}
+                                >
+                                  {gitCommits.map((c, i) => {
+                                    const lane = gitCommitLanes.get(c.sha) ?? 0;
+                                    const color = getLaneColor(lane);
+                                    const x = lane * 24 + 12;
+                                    const y = i * 32 + 16;
+                                    const parents = c.parents ?? [];
+                                    return (
+                                      <g key={c.sha}>
+                                        {parents.map((pSha) => {
+                                          const parentIdx = gitCommits.findIndex((co) => co.sha === pSha);
+                                          if (parentIdx === -1 || parentIdx <= i) return null;
+                                          const pLane = gitCommitLanes.get(pSha) ?? 0;
+                                          const pColor = getLaneColor(pLane);
+                                          const px = pLane * 24 + 12;
+                                          const py = parentIdx * 32 + 16;
+                                          const midY = (y + py) / 2;
+                                          return (
+                                            <path
+                                              key={pSha}
+                                              d={`M ${x} ${y} C ${x} ${midY}, ${px} ${midY}, ${px} ${py}`}
+                                              fill="none"
+                                              stroke={pColor}
+                                              strokeWidth="2"
+                                              opacity="0.7"
+                                            />
+                                          );
+                                        })}
+                                        <circle cx={x} cy={y} r="5" fill={color} stroke={color} strokeWidth="1" />
+                                      </g>
+                                    );
+                                  })}
+                                </svg>
+                              </div>
+                              <ul className="flex-1 min-w-0 space-y-0 border-l border-zinc-200 dark:border-zinc-700 pl-3">
+                                {gitCommits.map((c, i) => {
+                                  const lane = gitCommitLanes.get(c.sha) ?? 0;
+                                  const laneColor = getLaneColor(lane);
+                                  return (
+                                  <li
+                                    key={c.sha}
+                                    style={{ minHeight: 32, borderLeftColor: laneColor }}
+                                    className="flex items-center gap-2 text-sm cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50 rounded pr-2 -mr-2 transition-colors border-l-2 hover:opacity-90"
+                                    onClick={async () => {
+                                      setCommitDetailLoading(true);
+                                      setCommitDetail(null);
+                                      try {
+                                        const res = await api.getSpaceGitCommitDetail(workspaceId, c.sha);
+                                        if (res.success && res.data) setCommitDetail(res.data);
+                                      } catch {
+                                        setCommitDetail(null);
+                                      } finally {
+                                        setCommitDetailLoading(false);
+                                      }
+                                    }}
+                                  >
+                                    <span className="text-indigo-600 dark:text-indigo-400 font-mono text-xs shrink-0 w-16" title={c.sha}>
+                                      {c.sha.slice(0, 7)}
+                                    </span>
+                                    <span className="flex-1 truncate text-zinc-800 dark:text-zinc-200" title={c.message}>
+                                      {c.message.split("\n")[0]}
+                                    </span>
+                                    <span className="text-zinc-400 text-xs shrink-0">
+                                      {formatRelativeTime(c.authorDate || "")}
+                                    </span>
+                                  </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          </div>
+                        ) : (
+                          <ul className="space-y-2 max-h-64 overflow-y-auto">
+                            {gitCommits.map((c) => (
+                              <li
+                                key={c.sha}
+                                className="flex items-start gap-2 text-sm border-b border-zinc-100 dark:border-zinc-800 pb-2 last:border-0 last:pb-0 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50 rounded-lg px-2 -mx-2 transition-colors"
+                                onClick={async () => {
+                                  setCommitDetailLoading(true);
+                                  setCommitDetail(null);
+                                  try {
+                                    const res = await api.getSpaceGitCommitDetail(workspaceId, c.sha);
+                                    if (res.success && res.data) setCommitDetail(res.data);
+                                  } catch {
+                                    setCommitDetail(null);
+                                  } finally {
+                                    setCommitDetailLoading(false);
+                                  }
+                                }}
+                              >
+                                <span className="text-indigo-600 dark:text-indigo-400 font-mono truncate max-w-24 shrink-0" title={c.sha}>
+                                  {c.sha.slice(0, 7)}
+                                </span>
+                                <span className="flex-1 truncate text-zinc-800 dark:text-zinc-200" title={c.message}>
+                                  {c.message.split("\n")[0]}
+                                </span>
+                                <span className="text-zinc-400 shrink-0">
+                                  {c.authorName} · {c.authorDate ? new Date(c.authorDate).toLocaleDateString() : ""}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
+
+        {/* Commit detail modal (changes on page) */}
+        <AnimatePresence>
+          {(commitDetailLoading || commitDetail) && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex flex-col bg-zinc-900/95 backdrop-blur-sm"
+            >
+              <div className="flex items-center justify-between px-4 py-3 bg-zinc-800 border-b border-zinc-700 shrink-0">
+                <div className="min-w-0 pr-4">
+                  {commitDetail ? (
+                    <>
+                      <p className="text-sm font-mono text-zinc-300 truncate" title={commitDetail.sha}>
+                        {commitDetail.sha.slice(0, 7)} · {commitDetail.message.split("\n")[0]}
+                      </p>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        {commitDetail.authorName} · {commitDetail.authorDate ? new Date(commitDetail.authorDate).toLocaleString() : ""}
+                        {commitDetail.stats != null && (
+                          <span className="ml-2">
+                            +{commitDetail.stats.additions} −{commitDetail.stats.deletions}
+                          </span>
+                        )}
+                      </p>
+                    </>
+                  ) : (
+                    <span className="text-sm text-zinc-400">Loading commit…</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {commitDetail?.htmlUrl && (
+                    <a
+                      href={commitDetail.htmlUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2 text-zinc-400 hover:text-white rounded-lg"
+                      title="Open on GitHub"
+                    >
+                      <ExternalLink size={18} />
+                    </a>
+                  )}
+                  <button
+                    onClick={() => {
+                      setCommitDetail(null);
+                    }}
+                    className="p-2 text-zinc-400 hover:text-white rounded-lg"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 min-h-0 overflow-auto p-4">
+                {commitDetailLoading && !commitDetail ? (
+                  <div className="flex justify-center items-center py-16">
+                    <Loader2 size={32} className="animate-spin text-indigo-500" />
+                  </div>
+                ) : commitDetail?.files?.length ? (
+                  <div className="space-y-6">
+                    {commitDetail.files.map((file) => (
+                      <div key={file.filename} className="rounded-xl border border-zinc-700 overflow-hidden bg-zinc-950">
+                        <div className="px-3 py-2 bg-zinc-800/80 border-b border-zinc-700 flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-medium text-zinc-200 truncate">{file.filename}</span>
+                          <span className="text-xs text-zinc-500">
+                            {file.status} · +{file.additions} −{file.deletions}
+                          </span>
+                        </div>
+                        {file.patch ? (
+                          <div className="p-3 text-xs font-mono overflow-x-auto text-zinc-300 max-h-80 overflow-y-auto">
+                            {file.patch.split("\n").map((line, i) => (
+                              <div
+                                key={i}
+                                className={
+                                  line.startsWith("+") && !line.startsWith("+++")
+                                    ? "text-emerald-400 bg-emerald-950/30 whitespace-pre"
+                                    : line.startsWith("-") && !line.startsWith("---")
+                                      ? "text-red-400 bg-red-950/30 whitespace-pre"
+                                      : "whitespace-pre"
+                                }
+                              >
+                                {line || " "}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="p-3 text-xs text-zinc-500">(binary or no patch)</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : commitDetail && !commitDetailLoading ? (
+                  <p className="text-sm text-zinc-500 py-8">No file changes in this commit.</p>
+                ) : null}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Google Doc embed modal */}
+        <AnimatePresence>
+          {docForEmbed && docForEmbed.url && isGoogleDocUrl(docForEmbed.url) && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex flex-col bg-zinc-900/95 backdrop-blur-sm"
+            >
+              <div className="flex items-center justify-between px-4 py-2 bg-zinc-800 border-b border-zinc-700">
+                <span className="text-sm font-medium text-zinc-200 truncate max-w-md">
+                  {docForEmbed.name}
+                </span>
+                <button
+                  onClick={() => setDocForEmbed(null)}
+                  className="p-2 text-zinc-400 hover:text-white rounded-lg"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 p-2">
+                <iframe
+                  title={docForEmbed.name}
+                  src={getGoogleDocEmbedUrl(docForEmbed.url)}
+                  className="w-full h-full rounded-lg bg-white"
+                  allowFullScreen
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* AI Chatbot Widget */}
         {currentUser &&
