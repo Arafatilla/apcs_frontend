@@ -78,26 +78,31 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
     try {
       const loaded = await getWorkflows(spaceId);
       setWorkflows(Array.isArray(loaded) ? loaded : []);
-      // Update selected workflow if it exists
-      if (selectedWorkflow) {
-        const updated = loaded.find((w) => w.id === selectedWorkflow.id);
-        setSelectedWorkflow(updated || null);
-      }
     } catch (error) {
       console.error("Failed to load workflows:", error);
       setWorkflows([]); // Set to empty array on error
     }
-  }, [spaceId, selectedWorkflow]);
+  }, [spaceId]);
+
+  // Update selected workflow when workflows change (only if it still exists)
+  useEffect(() => {
+    if (selectedWorkflow) {
+      const updated = workflows.find((w) => w.id === selectedWorkflow.id);
+      if (updated && updated !== selectedWorkflow) {
+        // Only update if the workflow data actually changed (different object reference)
+        setSelectedWorkflow(updated);
+      } else if (!updated) {
+        // Clear selection if workflow no longer exists
+        setSelectedWorkflow(null);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workflows]); // Only depend on workflows, not selectedWorkflow to avoid loops
 
   useEffect(() => {
     loadWorkflows();
     console.log('🚀 [Workflow] Component mounted - Loading workflows from API');
   }, [loadWorkflows]);
-
-  // Reload when selected workflow changes
-  useEffect(() => {
-    // This effect is now redundant if we reload on actions, skipping for now to avoid loops
-  }, []);
 
   // Create new workflow
   const handleCreateWorkflow = async () => {
