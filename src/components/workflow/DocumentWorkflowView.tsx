@@ -16,6 +16,7 @@ import {
   Upload,
   File,
   X,
+  Info,
 } from "lucide-react";
 import {
   DocumentWorkflow as DocumentWorkflowType,
@@ -68,6 +69,7 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
 
   // Load workflows from storage
   const loadWorkflows = useCallback(() => {
+    console.log('🔄 [Workflow] Loading workflows from localStorage...');
     const loaded = getWorkflows(spaceId);
     setWorkflows(loaded);
     // Update selected workflow if it exists
@@ -79,6 +81,8 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
 
   useEffect(() => {
     loadWorkflows();
+    console.log('🚀 [Workflow] Component mounted - Using localStorage for demo');
+    console.log('💡 [Workflow] Open DevTools Console (F12) to see all workflow activity');
   }, [spaceId]);
 
   // Reload when selected workflow changes
@@ -294,6 +298,49 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
 
   return (
     <div className="h-full flex flex-col">
+      {/* Demo Mode Banner */}
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="mb-4 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-2xl flex items-center gap-3"
+      >
+        <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0">
+          <Info className="text-amber-600 dark:text-amber-400" size={18} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+            Demo Mode - Browser Storage Only
+          </p>
+          <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
+            Data is saved in your browser (localStorage). Check console (F12) to see activity. Backend integration pending.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => {
+              console.log('📊 [Workflow] Current localStorage data for space:', spaceId);
+              console.log(localStorage.getItem(`document_workflows_${spaceId}`));
+              alert('Check the browser console (F12) to see the data');
+            }}
+            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-medium transition-colors"
+          >
+            Show Data
+          </button>
+          <button
+            onClick={() => {
+              if (confirm('Clear all workflows from browser storage? This cannot be undone.')) {
+                localStorage.removeItem(`document_workflows_${spaceId}`);
+                console.log('🗑️ [Workflow] Cleared localStorage for space:', spaceId);
+                loadWorkflows();
+              }
+            }}
+            className="px-3 py-1.5 bg-zinc-600 hover:bg-zinc-700 text-white rounded-lg text-xs font-medium transition-colors"
+          >
+            Clear
+          </button>
+        </div>
+      </motion.div>
+
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>

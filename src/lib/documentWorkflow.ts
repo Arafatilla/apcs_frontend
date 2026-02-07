@@ -63,10 +63,16 @@ export function getWorkflows(spaceId: string): DocumentWorkflow[] {
   if (typeof window === 'undefined') return [];
   const key = `${STORAGE_KEY}_${spaceId}`;
   const stored = localStorage.getItem(key);
-  if (!stored) return [];
+  if (!stored) {
+    console.log('📋 [Workflow] No workflows found in localStorage for space:', spaceId);
+    return [];
+  }
   try {
-    return JSON.parse(stored);
+    const workflows = JSON.parse(stored);
+    console.log('📋 [Workflow] Loaded', workflows.length, 'workflow(s) from localStorage');
+    return workflows;
   } catch {
+    console.error('❌ [Workflow] Failed to parse workflows from localStorage');
     return [];
   }
 }
@@ -75,6 +81,8 @@ export function saveWorkflows(spaceId: string, workflows: DocumentWorkflow[]): v
   if (typeof window === 'undefined') return;
   const key = `${STORAGE_KEY}_${spaceId}`;
   localStorage.setItem(key, JSON.stringify(workflows));
+  console.log('💾 [Workflow] Saved', workflows.length, 'workflow(s) to localStorage');
+  console.log('💡 [Workflow] Demo Mode: Data stored in browser only (not in database)');
 }
 
 export function getWorkflowById(spaceId: string, workflowId: string): DocumentWorkflow | null {
@@ -112,6 +120,7 @@ export function createWorkflow(
   const workflows = getWorkflows(spaceId);
   workflows.push(workflow);
   saveWorkflows(spaceId, workflows);
+  console.log('✅ [Workflow] Created new workflow:', workflow.id, '-', workflow.document.title);
 
   return workflow;
 }
@@ -161,6 +170,7 @@ export function addValidator(
   }
 
   saveWorkflows(spaceId, workflows);
+  console.log('➕ [Workflow] Added validator:', validator.userName, 'to workflow:', workflow.id);
   return workflow;
 }
 
@@ -182,6 +192,7 @@ export function removeValidator(
 
   workflow.updatedAt = new Date().toISOString();
   saveWorkflows(spaceId, workflows);
+  console.log('➖ [Workflow] Removed validator from workflow:', workflowId);
   return workflow;
 }
 
@@ -215,6 +226,7 @@ export function updateValidatorStatus(
 
   workflow.updatedAt = new Date().toISOString();
   saveWorkflows(spaceId, workflows);
+  console.log('✓ [Workflow] Updated validator status to:', status, 'for workflow:', workflowId);
   return workflow;
 }
 
@@ -246,6 +258,7 @@ export function addComment(
   validator.comments.push(newComment);
   workflow.updatedAt = new Date().toISOString();
   saveWorkflows(spaceId, workflows);
+  console.log('💬 [Workflow] Added comment by:', comment.authorName);
   return workflow;
 }
 
@@ -295,6 +308,7 @@ export function deleteWorkflow(spaceId: string, workflowId: string): boolean {
   const filtered = workflows.filter(w => w.id !== workflowId);
   if (filtered.length === workflows.length) return false;
   saveWorkflows(spaceId, filtered);
+  console.log('🗑️ [Workflow] Deleted workflow:', workflowId);
   return true;
 }
 
