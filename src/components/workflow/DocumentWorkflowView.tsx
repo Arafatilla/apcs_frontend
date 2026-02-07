@@ -56,8 +56,6 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
     isOpen: boolean;
     message: string;
   }>({ isOpen: false, message: "" });
-
-  console.log("DocumentWorkflowView - Warning state:", warningModal);
   const [workflows, setWorkflows] = useState<DocumentWorkflowType[]>([]);
   const [selectedWorkflow, setSelectedWorkflow] = useState<DocumentWorkflowType | null>(null);
   const [commentsModal, setCommentsModal] = useState<{

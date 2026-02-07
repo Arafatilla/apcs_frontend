@@ -188,7 +188,7 @@ export async function addValidator(
     return null;
   } catch (e) {
     console.error("Failed to add validator:", e);
-    return null;
+    throw e;
   }
 }
 
@@ -232,7 +232,7 @@ export async function updateValidatorStatus(
     return null;
   } catch (e) {
     console.error("Failed to update status:", e);
-    return null;
+    throw e;
   }
 }
 
@@ -260,7 +260,7 @@ export async function addComment(
     return null;
   } catch (e) {
     console.error("Failed to add comment:", e);
-    return null;
+    throw e;
   }
 }
 
