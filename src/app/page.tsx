@@ -11,22 +11,11 @@ export default function Home() {
   useEffect(() => {
     if (!isLoading) {
       if (isAuthenticated && user) {
-<<<<<<< HEAD
         // All users go to login
         router.push('/login');
       } else {
         // Not authenticated - redirect to login
         router.push('/login');
-=======
-        // SuperAdmin always goes to superadmin dashboard
-        if (isSuperAdmin) {
-          router.push('/superadmin');
-        } else if (user.role === 'ADMIN') {
-          router.push('/admin');
-        } else {
-          router.push('/admin');
-        }
->>>>>>> origin/codeReviewFront
       }
     }
   }, [isLoading, isAuthenticated, user, isSuperAdmin, router]);

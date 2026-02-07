@@ -1354,6 +1354,46 @@ class ApiService {
     });
   }
 
+  async getCreatedWorkflows(): Promise<ApiResponse<DocumentReviewWorkflow[]>> {
+    return this.request<DocumentReviewWorkflow[]>('/workflows/created');
+  }
+
+  async getAssignedWorkflows(): Promise<ApiResponse<DocumentReviewWorkflow[]>> {
+    return this.request<DocumentReviewWorkflow[]>('/workflows/assigned');
+  }
+
+  async getWorkflowById(id: string): Promise<ApiResponse<DocumentReviewWorkflow>> {
+    return this.request<DocumentReviewWorkflow>(`/workflows/${id}`);
+  }
+
+  async addReviewers(workflowId: string, reviewerIds: string[]): Promise<ApiResponse<DocumentReviewWorkflow>> {
+    return this.request<DocumentReviewWorkflow>(`/workflows/${workflowId}/reviewers`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewerIds })
+    });
+  }
+
+  async updateReviewStatus(workflowId: string, reviewerId: string, status: 'APPROVED' | 'REJECTED'): Promise<ApiResponse<DocumentReviewWorkflow>> {
+    return this.request<DocumentReviewWorkflow>(`/workflows/${workflowId}/reviewers/${reviewerId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status })
+    });
+  }
+
+  async addReviewComment(workflowId: string, reviewerId: string, content: string, parentId?: string): Promise<ApiResponse<ReviewComment>> {
+    return this.request<ReviewComment>(`/workflows/${workflowId}/reviewers/${reviewerId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content, parentId })
+    });
+  }
+
+  async inviteReviewer(email: string, name: string): Promise<ApiResponse<{ id: string; name: string; email: string; avatarUrl?: string }>> {
+    return this.request<{ id: string; name: string; email: string; avatarUrl?: string }>('/workflows/invite-reviewer', {
+      method: 'POST',
+      body: JSON.stringify({ email, name })
+    });
+  }
+
   /**
    * Get all notifications for the authenticated user
    */
