@@ -17,7 +17,7 @@ export default function Home() {
         } else if (user.role === 'ADMIN') {
           router.push('/admin');
         } else {
-          router.push('/dashboard');
+          router.push('/admin');
         }
       }
       // If not authenticated, AuthProvider will auto-login SuperAdmin

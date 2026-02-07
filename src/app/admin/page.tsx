@@ -26,10 +26,7 @@ const AdminDashboard = () => {
         router.push("/superadmin");
         return;
       }
-      if (user.role === "USER") {
-        router.push("/dashboard");
-        return;
-      }
+
       // ADMIN - fetch workspaces
       fetchWorkspaces();
     }

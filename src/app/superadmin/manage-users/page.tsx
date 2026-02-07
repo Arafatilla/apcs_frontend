@@ -61,7 +61,7 @@ const ManageUsersPage = () => {
       currentUser &&
       !["SUPERADMIN", "ADMIN"].includes(currentUser.role)
     ) {
-      router.push("/dashboard");
+      router.push("/admin");
       return;
     }
 
@@ -211,39 +211,36 @@ const ManageUsersPage = () => {
                       filter === "all"
                         ? 0
                         : filter === "ADMIN"
-                        ? "100%"
-                        : "200%",
+                          ? "100%"
+                          : "200%",
                     width: "calc(33.333% - 0.25rem)",
                   }}
                   transition={{ type: "spring", stiffness: 300, damping: 30 }}
                 />
                 <button
                   onClick={() => setFilter("all")}
-                  className={`relative z-10 px-6 py-2 text-sm font-bold transition-colors w-24 ${
-                    filter === "all"
+                  className={`relative z-10 px-6 py-2 text-sm font-bold transition-colors w-24 ${filter === "all"
                       ? "text-indigo-600 dark:text-indigo-400"
                       : "text-zinc-500"
-                  }`}
+                    }`}
                 >
                   All
                 </button>
                 <button
                   onClick={() => setFilter("ADMIN")}
-                  className={`relative z-10 px-6 py-2 text-sm font-bold transition-colors w-24 ${
-                    filter === "ADMIN"
+                  className={`relative z-10 px-6 py-2 text-sm font-bold transition-colors w-24 ${filter === "ADMIN"
                       ? "text-indigo-600 dark:text-indigo-400"
                       : "text-zinc-500"
-                  }`}
+                    }`}
                 >
                   Admins
                 </button>
                 <button
                   onClick={() => setFilter("USER")}
-                  className={`relative z-10 px-6 py-2 text-sm font-bold transition-colors w-24 ${
-                    filter === "USER"
+                  className={`relative z-10 px-6 py-2 text-sm font-bold transition-colors w-24 ${filter === "USER"
                       ? "text-indigo-600 dark:text-indigo-400"
                       : "text-zinc-500"
-                  }`}
+                    }`}
                 >
                   Users
                 </button>

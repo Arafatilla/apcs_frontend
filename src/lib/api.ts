@@ -3,7 +3,7 @@
  */
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -26,6 +26,7 @@ interface User {
   email: string;
   name: string;
   role: "SUPERADMIN" | "ADMIN" | "USER";
+  avatarUrl?: string | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -196,7 +197,7 @@ class ApiService {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "An error occurred");
+        throw new Error(data.message || data.error || "An error occurred");
       }
 
       return data;
@@ -269,10 +270,10 @@ class ApiService {
       data: response.data?.users || [],
       pagination: response.data
         ? {
-            total: response.data.total,
-            page: response.data.page,
-            totalPages: response.data.totalPages,
-          }
+          total: response.data.total,
+          page: response.data.page,
+          totalPages: response.data.totalPages,
+        }
         : undefined,
     };
   }
@@ -399,10 +400,10 @@ class ApiService {
       data: response.data?.spaces || [],
       pagination: response.data
         ? {
-            total: response.data.total,
-            page: response.data.page,
-            totalPages: response.data.totalPages,
-          }
+          total: response.data.total,
+          page: response.data.page,
+          totalPages: response.data.totalPages,
+        }
         : undefined,
     };
   }
@@ -653,9 +654,106 @@ class ApiService {
   > {
     return this.request("/session");
   }
+
+  // ═══════════════════════════════════════════════════════════════
+  // Document Review Workflow endpoints
+  // ═══════════════════════════════════════════════════════════════
+
+  async createWorkflow(data: CreateWorkflowData): Promise<ApiResponse<DocumentReviewWorkflow>> {
+    return this.request<DocumentReviewWorkflow>('/workflows', {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getCreatedWorkflows(): Promise<ApiResponse<DocumentReviewWorkflow[]>> {
+    return this.request<DocumentReviewWorkflow[]>('/workflows/created');
+  }
+
+  async getAssignedWorkflows(): Promise<ApiResponse<DocumentReviewWorkflow[]>> {
+    return this.request<DocumentReviewWorkflow[]>('/workflows/assigned');
+  }
+
+  async getWorkflowById(id: string): Promise<ApiResponse<DocumentReviewWorkflow>> {
+    return this.request<DocumentReviewWorkflow>(`/workflows/${id}`);
+  }
+
+  async addReviewers(workflowId: string, reviewerIds: string[]): Promise<ApiResponse<DocumentReviewWorkflow>> {
+    return this.request<DocumentReviewWorkflow>(`/workflows/${workflowId}/reviewers`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewerIds })
+    });
+  }
+
+  async updateReviewStatus(workflowId: string, reviewerId: string, status: 'APPROVED' | 'REJECTED'): Promise<ApiResponse<DocumentReviewWorkflow>> {
+    return this.request<DocumentReviewWorkflow>(`/workflows/${workflowId}/reviewers/${reviewerId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status })
+    });
+  }
+
+  async addReviewComment(workflowId: string, reviewerId: string, content: string, parentId?: string): Promise<ApiResponse<ReviewComment>> {
+    return this.request<ReviewComment>(`/workflows/${workflowId}/reviewers/${reviewerId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content, parentId })
+    });
+  }
+  async inviteReviewer(email: string, name: string): Promise<ApiResponse<{ id: string; name: string; email: string; avatarUrl?: string }>> {
+    return this.request<{ id: string; name: string; email: string; avatarUrl?: string }>('/workflows/invite-reviewer', {
+      method: 'POST',
+      body: JSON.stringify({ email, name })
+    });
+  }
 }
 
 export const api = new ApiService();
+
+// Workflow Types
+export interface DocumentReviewWorkflow {
+  id: string;
+  title: string;
+  description?: string;
+  documentUrl: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  status: string; // derived from reviewers
+  reviewers: DocumentReviewer[];
+  creator?: User;
+}
+
+export interface DocumentReviewer {
+  id: string;
+  workflowId: string;
+  reviewerId: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  viewedAt?: string;
+  reviewedAt?: string;
+  reviewer?: User;
+}
+
+export interface ReviewComment {
+  id: string;
+  content: string;
+  authorId: string;
+  parentId?: string;
+  createdAt: string;
+  author?: User;
+}
+
+export interface CreateWorkflowData {
+  title: string;
+  description?: string;
+  documentUrl: string; // The URL returned from file upload
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  reviewerIds: string[];
+}
+
 export type {
   User,
   CreateUserData,

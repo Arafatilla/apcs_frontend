@@ -43,6 +43,8 @@ interface DocumentWorkflowViewProps {
   isOwner?: boolean;
 }
 
+import WarningModal from "@/components/ui/WarningModal";
+
 const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
   spaceId,
   currentUserId,
@@ -50,6 +52,12 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
   members,
   isOwner = false,
 }) => {
+  const [warningModal, setWarningModal] = useState<{
+    isOpen: boolean;
+    message: string;
+  }>({ isOpen: false, message: "" });
+
+  console.log("DocumentWorkflowView - Warning state:", warningModal);
   const [workflows, setWorkflows] = useState<DocumentWorkflowType[]>([]);
   const [selectedWorkflow, setSelectedWorkflow] = useState<DocumentWorkflowType | null>(null);
   const [commentsModal, setCommentsModal] = useState<{
@@ -67,13 +75,17 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
   const [notificationSent, setNotificationSent] = useState<string | null>(null);
 
   // Load workflows from storage
-  const loadWorkflows = useCallback(() => {
-    const loaded = getWorkflows(spaceId);
-    setWorkflows(loaded);
-    // Update selected workflow if it exists
-    if (selectedWorkflow) {
-      const updated = loaded.find((w) => w.id === selectedWorkflow.id);
-      setSelectedWorkflow(updated || null);
+  const loadWorkflows = useCallback(async () => {
+    try {
+      const loaded = await getWorkflows(spaceId);
+      setWorkflows(loaded);
+      // Update selected workflow if it exists
+      if (selectedWorkflow) {
+        const updated = loaded.find((w) => w.id === selectedWorkflow.id);
+        setSelectedWorkflow(updated || null);
+      }
+    } catch (error) {
+      console.error("Failed to load workflows:", error);
     }
   }, [spaceId, selectedWorkflow]);
 
@@ -83,39 +95,42 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
 
   // Reload when selected workflow changes
   useEffect(() => {
-    if (selectedWorkflow) {
-      const stored = getWorkflows(spaceId);
-      const updated = stored.find((w) => w.id === selectedWorkflow.id);
-      if (updated && JSON.stringify(updated) !== JSON.stringify(selectedWorkflow)) {
-        setSelectedWorkflow(updated);
-      }
-    }
-  }, [workflows, spaceId]);
+    // This effect is now redundant if we reload on actions, skipping for now to avoid loops
+  }, []);
 
   // Create new workflow
-  const handleCreateWorkflow = () => {
+  const handleCreateWorkflow = async () => {
     if (!newDocTitle.trim()) return;
 
     // Create a fake URL for the file (in a real app, you'd upload to a server)
-    const fileUrl = newDocFile ? URL.createObjectURL(newDocFile) : undefined;
+    // For now we still do this locally until file upload API is ready, or use a placeholder
+    const fileUrl = newDocFile ? URL.createObjectURL(newDocFile) : "https://example.com/placeholder.pdf";
 
-    const workflow = createWorkflow(spaceId, {
-      title: newDocTitle.trim(),
-      description: newDocDescription.trim() || undefined,
-      fileUrl,
-      fileName: newDocFile?.name,
-      fileSize: newDocFile?.size,
-      fileType: newDocFile?.type,
-      createdById: currentUserId,
-      createdByName: currentUserName,
-    });
+    try {
+      const workflow = await createWorkflow(spaceId, {
+        title: newDocTitle.trim(),
+        description: newDocDescription.trim() || undefined,
+        fileUrl, // API requires documentUrl
+        fileName: newDocFile?.name || "document.pdf",
+        fileSize: newDocFile?.size || 0,
+        fileType: newDocFile?.type || "application/pdf",
+        createdById: currentUserId,
+        createdByName: currentUserName,
+      });
 
-    setWorkflows(getWorkflows(spaceId));
-    setSelectedWorkflow(workflow);
-    setNewDocTitle("");
-    setNewDocDescription("");
-    setNewDocFile(null);
-    setIsCreatingWorkflow(false);
+      setWorkflows(await getWorkflows(spaceId));
+      setSelectedWorkflow(workflow);
+      setNewDocTitle("");
+      setNewDocDescription("");
+      setNewDocFile(null);
+      setIsCreatingWorkflow(false);
+    } catch (error: any) {
+      console.error("Failed to create workflow:", error);
+      setWarningModal({
+        isOpen: true,
+        message: error.message || "Failed to create workflow. Please try again.",
+      });
+    }
   };
 
   // Handle file selection
@@ -141,7 +156,7 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
   };
 
   // Add validator
-  const handleAddValidator = (user: ValidatorCandidate, note?: string) => {
+  const handleAddValidator = async (user: ValidatorCandidate, note?: string) => {
     if (!selectedWorkflow) return;
 
     const position =
@@ -149,108 +164,164 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
         ? addValidatorModal.insertPosition
         : undefined;
 
-    const updated = addValidator(spaceId, selectedWorkflow.id, {
-      userId: user.id,
-      userName: user.name,
-      userEmail: user.email,
-      avatarUrl: user.avatarUrl,
-      note,
-    }, position);
+    try {
+      const updated = await addValidator(spaceId, selectedWorkflow.id, {
+        userId: user.id,
+        userName: user.name,
+        userEmail: user.email,
+        avatarUrl: user.avatarUrl,
+        note,
+      }, position);
 
-    if (updated) {
-      setSelectedWorkflow(updated);
-      setWorkflows(getWorkflows(spaceId));
+      if (updated) {
+        setSelectedWorkflow(updated);
+        setWorkflows(await getWorkflows(spaceId));
+      }
+    } catch (error: any) {
+      console.error("Failed to add validator:", error);
+      setWarningModal({
+        isOpen: true,
+        message: error.message || "Failed to add validator. Please try again.",
+      });
     }
     setAddValidatorModal({ isOpen: false, insertPosition: null });
   };
 
   // Remove validator
-  const handleRemoveValidator = (validatorId: string) => {
+  const handleRemoveValidator = async (validatorId: string) => {
     if (!selectedWorkflow) return;
 
-    const updated = removeValidator(spaceId, selectedWorkflow.id, validatorId);
-    if (updated) {
-      setSelectedWorkflow(updated);
-      setWorkflows(getWorkflows(spaceId));
+    try {
+      const updated = await removeValidator(spaceId, selectedWorkflow.id, validatorId);
+      if (updated) {
+        setSelectedWorkflow(updated);
+        setWorkflows(await getWorkflows(spaceId));
+      }
+    } catch (error: any) {
+      console.error("Failed to remove validator:", error);
+      setWarningModal({
+        isOpen: true,
+        message: error.message || "Failed to remove validator.",
+      });
     }
   };
 
   // Update validator status
-  const handleUpdateStatus = (validatorId: string, status: "approved" | "rejected") => {
+  const handleUpdateStatus = async (validatorId: string, status: "approved" | "rejected") => {
     if (!selectedWorkflow) return;
 
-    const updated = updateValidatorStatus(
-      spaceId,
-      selectedWorkflow.id,
-      validatorId,
-      status
-    );
-    if (updated) {
-      setSelectedWorkflow(updated);
-      setWorkflows(getWorkflows(spaceId));
+    try {
+      const updated = await updateValidatorStatus(
+        spaceId,
+        selectedWorkflow.id,
+        validatorId,
+        status
+      );
+      if (updated) {
+        setSelectedWorkflow(updated);
+        setWorkflows(await getWorkflows(spaceId));
+      }
+    } catch (error: any) {
+      console.error("Failed to update status:", error);
+      setWarningModal({
+        isOpen: true,
+        message: error.message || "Failed to update review status.",
+      });
     }
   };
 
   // Add comment
-  const handleAddComment = (validatorId: string, content: string) => {
+  const handleAddComment = async (validatorId: string, content: string) => {
     if (!selectedWorkflow) return;
 
-    const updated = addComment(spaceId, selectedWorkflow.id, validatorId, {
-      authorId: currentUserId,
-      authorName: currentUserName,
-      content,
-    });
-    if (updated) {
-      setSelectedWorkflow(updated);
-      setWorkflows(getWorkflows(spaceId));
-      // Update comments modal validator
-      const validator = updated.validators.find((v) => v.id === validatorId);
-      if (validator) {
-        setCommentsModal({ isOpen: true, validator });
+    try {
+      const updated = await addComment(spaceId, selectedWorkflow.id, validatorId, {
+        authorId: currentUserId,
+        authorName: currentUserName,
+        content,
+      });
+      if (updated) {
+        setSelectedWorkflow(updated);
+        setWorkflows(await getWorkflows(spaceId));
+        // Update comments modal validator
+        const validator = updated.validators.find((v) => v.id === validatorId);
+        if (validator) {
+          setCommentsModal({ isOpen: true, validator });
+        }
       }
+    } catch (error: any) {
+      console.error("Failed to add comment:", error);
+      setWarningModal({
+        isOpen: true,
+        message: error.message || "Failed to add comment.",
+      });
     }
   };
 
   // Update validator note
-  const handleUpdateNote = (validatorId: string, note: string) => {
+  const handleUpdateNote = async (validatorId: string, note: string) => {
     if (!selectedWorkflow) return;
 
-    const updated = updateValidatorNote(
-      spaceId,
-      selectedWorkflow.id,
-      validatorId,
-      note
-    );
-    if (updated) {
-      setSelectedWorkflow(updated);
-      setWorkflows(getWorkflows(spaceId));
-      // Update comments modal validator
-      const validator = updated.validators.find((v) => v.id === validatorId);
-      if (validator) {
-        setCommentsModal({ isOpen: true, validator });
+    try {
+      const updated = await updateValidatorNote(
+        spaceId,
+        selectedWorkflow.id,
+        validatorId,
+        note
+      );
+      if (updated) {
+        setSelectedWorkflow(updated);
+        setWorkflows(await getWorkflows(spaceId));
+        // Update comments modal validator
+        const validator = updated.validators.find((v) => v.id === validatorId);
+        if (validator) {
+          setCommentsModal({ isOpen: true, validator });
+        }
       }
+    } catch (error: any) {
+      console.error("Failed to update note:", error);
+      setWarningModal({
+        isOpen: true,
+        message: error.message || "Failed to update note.",
+      });
     }
   };
 
   // Resend notification
-  const handleResendNotification = (validatorId: string) => {
+  const handleResendNotification = async (validatorId: string) => {
     if (!selectedWorkflow) return;
 
-    const updated = resendNotification(spaceId, selectedWorkflow.id, validatorId);
-    if (updated) {
-      setSelectedWorkflow(updated);
-      setWorkflows(getWorkflows(spaceId));
-      setNotificationSent(validatorId);
-      setTimeout(() => setNotificationSent(null), 2000);
+    try {
+      const updated = await resendNotification(spaceId, selectedWorkflow.id, validatorId);
+      if (updated) {
+        setSelectedWorkflow(updated);
+        setWorkflows(await getWorkflows(spaceId));
+        setNotificationSent(validatorId);
+        setTimeout(() => setNotificationSent(null), 2000);
+      }
+    } catch (error: any) {
+      console.error("Failed to resend notification:", error);
+      setWarningModal({
+        isOpen: true,
+        message: error.message || "Failed to resend notification.",
+      });
     }
   };
 
   // Delete workflow
-  const handleDeleteWorkflow = (workflowId: string) => {
-    deleteWorkflow(spaceId, workflowId);
-    setWorkflows(getWorkflows(spaceId));
-    if (selectedWorkflow?.id === workflowId) {
-      setSelectedWorkflow(null);
+  const handleDeleteWorkflow = async (workflowId: string) => {
+    try {
+      await deleteWorkflow(spaceId, workflowId);
+      setWorkflows(await getWorkflows(spaceId));
+      if (selectedWorkflow?.id === workflowId) {
+        setSelectedWorkflow(null);
+      }
+    } catch (error: any) {
+      console.error("Failed to delete workflow:", error);
+      setWarningModal({
+        isOpen: true,
+        message: error.message || "Failed to delete workflow.",
+      });
     }
   };
 
@@ -349,10 +420,9 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
                     onClick={() => setSelectedWorkflow(workflow)}
                     className={`
                       w-full p-3 rounded-xl text-left transition-all
-                      ${
-                        isSelected
-                          ? "bg-indigo-50 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-700"
-                          : "bg-zinc-50 dark:bg-zinc-800/50 border-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      ${isSelected
+                        ? "bg-indigo-50 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-700"
+                        : "bg-zinc-50 dark:bg-zinc-800/50 border-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800"
                       }
                       border
                     `}
@@ -379,11 +449,10 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
                         </p>
                       </div>
                       <ChevronRight
-                        className={`flex-shrink-0 transition-colors ${
-                          isSelected
-                            ? "text-indigo-500"
-                            : "text-zinc-300 dark:text-zinc-600"
-                        }`}
+                        className={`flex-shrink-0 transition-colors ${isSelected
+                          ? "text-indigo-500"
+                          : "text-zinc-300 dark:text-zinc-600"
+                          }`}
                         size={16}
                       />
                     </div>
@@ -409,7 +478,7 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
                       {selectedWorkflow.document.description}
                     </p>
                   )}
-                  
+
                   {/* File Info */}
                   {selectedWorkflow.document.fileName && (
                     <div className="flex items-center gap-2 mt-2 p-2 bg-zinc-50 dark:bg-zinc-800 rounded-lg w-fit">
@@ -801,6 +870,12 @@ const DocumentWorkflowView: React.FC<DocumentWorkflowViewProps> = ({
             ? "end"
             : addValidatorModal.insertPosition
         }
+      />
+      <WarningModal
+        isOpen={warningModal.isOpen}
+        onClose={() => setWarningModal({ isOpen: false, message: "" })}
+        title="Warning"
+        message={warningModal.message}
       />
     </div>
   );

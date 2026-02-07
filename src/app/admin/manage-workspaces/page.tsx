@@ -51,7 +51,7 @@ const AdminManageWorkspacesPage = () => {
         return;
       }
       if (currentUser.role !== "ADMIN") {
-        router.push("/dashboard");
+        router.push("/admin");
         return;
       }
       fetchWorkspaces();
@@ -268,11 +268,10 @@ const AdminManageWorkspacesPage = () => {
                         </div>
                         <div className="flex items-center gap-3">
                           <span
-                            className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
-                              workspace.methodology === "SCRUM"
+                            className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${workspace.methodology === "SCRUM"
                                 ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
                                 : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
-                            }`}
+                              }`}
                           >
                             {workspace.methodology}
                           </span>

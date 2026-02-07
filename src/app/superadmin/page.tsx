@@ -18,7 +18,7 @@ const SuperAdminDashboard = () => {
     const [workspaces, setWorkspaces] = useState<Space[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState('');
-    
+
     useEffect(() => {
         // Only redirect if not loading and user is not SuperAdmin
         if (!authLoading && user && !isSuperAdmin) {
@@ -26,7 +26,7 @@ const SuperAdminDashboard = () => {
             if (user.role === 'ADMIN') {
                 router.push('/admin');
             } else {
-                router.push('/dashboard');
+                router.push('/admin');
             }
         }
     }, [authLoading, user, isSuperAdmin, router]);
@@ -108,7 +108,7 @@ const SuperAdminDashboard = () => {
                             </div>
 
                             <div className="flex items-center gap-3">
-                                <button 
+                                <button
                                     onClick={fetchWorkspaces}
                                     disabled={isLoading}
                                     className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50"
@@ -178,8 +178,8 @@ const SuperAdminDashboard = () => {
                             >
                                 {workspaces.map((workspace) => (
                                     <motion.div key={workspace.id} variants={itemVariants}>
-                                        <WorkspaceCard 
-                                            workspace={workspace} 
+                                        <WorkspaceCard
+                                            workspace={workspace}
                                             onDelete={handleWorkspaceDeleted}
                                         />
                                     </motion.div>
