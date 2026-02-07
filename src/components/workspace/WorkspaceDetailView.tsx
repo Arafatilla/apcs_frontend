@@ -55,6 +55,9 @@ import Header from "@/components/layout/Header";
 import KanbanBoard from "@/components/workspace/KanbanBoard";
 import ProductBacklog from "@/components/workspace/ProductBacklog";
 import ChatWidget from "@/components/workspace/ChatWidget";
+import { DocumentWorkflowView } from "@/components/workflow";
+import DocumentExplorer from "@/components/documents/DocumentExplorer";
+import { FileCheck } from "lucide-react";
 
 interface WorkspaceDetailViewProps {
   workspaceId: string;
@@ -76,9 +79,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<
-    "board" | "backlog" | "members" | "sprints" | "meetings" | "documents" | "repository" | null
-  >(null);
+  const [activeTab, setActiveTab] = useState<"board" | "backlog" | "members" | "sprints" | "meetings" | "workflow" | "documents" | "repository" | null >(null);
 
   // Repository (Git) tab state
   const [gitInfo, setGitInfo] = useState<GitInfo | null>(null);
@@ -161,69 +162,6 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
       if (membersRes.success && membersRes.data) {
         setMembers(membersRes.data);
       }
-
-      // Fetch and update session data for chatbot (non-blocking, silent)
-      // Run in background without blocking page load
-      api
-        .getSession()
-        .then(async (sessionRes) => {
-          if (sessionRes.success && sessionRes.data) {
-            setSessionId(sessionRes.data.id);
-            setSessionSpaceId(sessionRes.data.spaceId);
-            setSessionSprintId(sessionRes.data.sprintId);
-
-            // If user opened a different workspace, update their session
-            if (sessionRes.data.spaceId !== workspaceId) {
-              try {
-                await fetch(
-                  `${
-                    process.env.NEXT_PUBLIC_API_URL ||
-                    "http://localhost:3000/api"
-                  }/session/workspace`,
-                  {
-                    method: "POST",
-                    headers: {
-                      "Content-Type": "application/json",
-                      Authorization: `Bearer ${localStorage.getItem(
-                        "accessToken"
-                      )}`,
-                    },
-                    body: JSON.stringify({ spaceId: workspaceId }),
-                  }
-                );
-                setSessionSpaceId(workspaceId);
-              } catch {
-                // Ignore if session update fails
-              }
-            }
-          } else {
-            // No session exists - try to create one by setting workspace
-            try {
-              await fetch(
-                `${
-                  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api"
-                }/session/workspace`,
-                {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${localStorage.getItem(
-                      "accessToken"
-                    )}`,
-                  },
-                  body: JSON.stringify({ spaceId: workspaceId }),
-                }
-              );
-              setSessionSpaceId(workspaceId);
-            } catch {
-              // Ignore if session creation fails
-            }
-          }
-        })
-        .catch(() => {
-          // Session fetch failed silently - chatbot will work without session
-          setSessionSpaceId(workspaceId);
-        });
 
       // Fetch sprints and meetings for SCRUM spaces
       if (spaceRes.data?.methodology === "SCRUM") {
@@ -891,7 +829,18 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                   </button>
                 </>
               )}
-              {/* Documents: every document is inside a folder inside the workspace */}
+              <button
+                onClick={() => setActiveTab("workflow")}
+                className={`px-5 py-2 rounded-xl text-sm font-bold transition-colors ${
+                  activeTab === "workflow"
+                    ? "bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                    : "text-zinc-500 hover:text-zinc-700"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <FileCheck size={16} /> Workflow
+                </span>
+              </button>
               <button
                 onClick={() => setActiveTab("documents")}
                 className={`px-5 py-2 rounded-xl text-sm font-bold transition-colors ${
@@ -901,7 +850,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                 }`}
               >
                 <span className="flex items-center gap-2">
-                  <FolderIcon size={16} /> Documents
+                  📁 Documents
                 </span>
               </button>
               <button
@@ -2290,138 +2239,36 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                   )}
                 </div>
               )}
+
+              {/* Workflow Tab */}
+              {activeTab === "workflow" && currentUser && (
+                <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-6 min-h-[600px]">
+                  <DocumentWorkflowView
+                    spaceId={workspaceId}
+                    currentUserId={currentUser.id}
+                    currentUserName={currentUser.name}
+                    members={members.map((m) => ({
+                      id: m.user?.id || m.userId,
+                      name: m.user?.name || "Unknown",
+                      email: m.user?.email,
+                    }))}
+                    isOwner={workspace?.ownerId === currentUser.id}
+                  />
+                </div>
+              )}
+
+              {/* Documents Tab */}
+              {activeTab === "documents" && currentUser && (
+                <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-6 min-h-[600px]">
+                  <DocumentExplorer
+                    spaceId={workspaceId}
+                    currentUserId={currentUser.id}
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>
-
-        {/* Commit detail modal (changes on page) */}
-        <AnimatePresence>
-          {(commitDetailLoading || commitDetail) && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 flex flex-col bg-zinc-900/95 backdrop-blur-sm"
-            >
-              <div className="flex items-center justify-between px-4 py-3 bg-zinc-800 border-b border-zinc-700 shrink-0">
-                <div className="min-w-0 pr-4">
-                  {commitDetail ? (
-                    <>
-                      <p className="text-sm font-mono text-zinc-300 truncate" title={commitDetail.sha}>
-                        {commitDetail.sha.slice(0, 7)} · {commitDetail.message.split("\n")[0]}
-                      </p>
-                      <p className="text-xs text-zinc-400 mt-0.5">
-                        {commitDetail.authorName} · {commitDetail.authorDate ? new Date(commitDetail.authorDate).toLocaleString() : ""}
-                        {commitDetail.stats != null && (
-                          <span className="ml-2">
-                            +{commitDetail.stats.additions} −{commitDetail.stats.deletions}
-                          </span>
-                        )}
-                      </p>
-                    </>
-                  ) : (
-                    <span className="text-sm text-zinc-400">Loading commit…</span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {commitDetail?.htmlUrl && (
-                    <a
-                      href={commitDetail.htmlUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-2 text-zinc-400 hover:text-white rounded-lg"
-                      title="Open on GitHub"
-                    >
-                      <ExternalLink size={18} />
-                    </a>
-                  )}
-                  <button
-                    onClick={() => {
-                      setCommitDetail(null);
-                    }}
-                    className="p-2 text-zinc-400 hover:text-white rounded-lg"
-                  >
-                    <X size={20} />
-                  </button>
-                </div>
-              </div>
-              <div className="flex-1 min-h-0 overflow-auto p-4">
-                {commitDetailLoading && !commitDetail ? (
-                  <div className="flex justify-center items-center py-16">
-                    <Loader2 size={32} className="animate-spin text-indigo-500" />
-                  </div>
-                ) : commitDetail?.files?.length ? (
-                  <div className="space-y-6">
-                    {commitDetail.files.map((file) => (
-                      <div key={file.filename} className="rounded-xl border border-zinc-700 overflow-hidden bg-zinc-950">
-                        <div className="px-3 py-2 bg-zinc-800/80 border-b border-zinc-700 flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-medium text-zinc-200 truncate">{file.filename}</span>
-                          <span className="text-xs text-zinc-500">
-                            {file.status} · +{file.additions} −{file.deletions}
-                          </span>
-                        </div>
-                        {file.patch ? (
-                          <div className="p-3 text-xs font-mono overflow-x-auto text-zinc-300 max-h-80 overflow-y-auto">
-                            {file.patch.split("\n").map((line, i) => (
-                              <div
-                                key={i}
-                                className={
-                                  line.startsWith("+") && !line.startsWith("+++")
-                                    ? "text-emerald-400 bg-emerald-950/30 whitespace-pre"
-                                    : line.startsWith("-") && !line.startsWith("---")
-                                      ? "text-red-400 bg-red-950/30 whitespace-pre"
-                                      : "whitespace-pre"
-                                }
-                              >
-                                {line || " "}
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="p-3 text-xs text-zinc-500">(binary or no patch)</p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : commitDetail && !commitDetailLoading ? (
-                  <p className="text-sm text-zinc-500 py-8">No file changes in this commit.</p>
-                ) : null}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Google Doc embed modal */}
-        <AnimatePresence>
-          {docForEmbed && docForEmbed.url && isGoogleDocUrl(docForEmbed.url) && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 flex flex-col bg-zinc-900/95 backdrop-blur-sm"
-            >
-              <div className="flex items-center justify-between px-4 py-2 bg-zinc-800 border-b border-zinc-700">
-                <span className="text-sm font-medium text-zinc-200 truncate max-w-md">
-                  {docForEmbed.name}
-                </span>
-                <button
-                  onClick={() => setDocForEmbed(null)}
-                  className="p-2 text-zinc-400 hover:text-white rounded-lg"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-              <div className="flex-1 min-h-0 p-2">
-                <iframe
-                  title={docForEmbed.name}
-                  src={getGoogleDocEmbedUrl(docForEmbed.url)}
-                  className="w-full h-full rounded-lg bg-white"
-                  allowFullScreen
-                />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {/* AI Chatbot Widget */}
         {currentUser &&
@@ -2437,9 +2284,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                 workspaceId={workspaceId}
                 userId={currentUser.id || currentUser.email || "unknown"}
                 workspaceName={workspace.name}
-                sessionId={sessionId || undefined}
-                spaceId={sessionSpaceId || workspaceId}
-                sprintId={sessionSprintId}
+                spaceId={workspaceId}
               />
             );
           })()}
@@ -2447,5 +2292,6 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
     </div>
   );
 };
+
 
 export default WorkspaceDetailView;

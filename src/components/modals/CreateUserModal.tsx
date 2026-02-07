@@ -214,6 +214,7 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({ isOpen, onClose, onUs
                                             Admin
                                         </button>
                                     </div>
+                                    <p className="text-xs text-zinc-500 dark:text-zinc-400 ml-1">SuperAdmin can create Admin and User accounts</p>
                                 </div>
 
                                 {/* Submit */}

@@ -11,10 +11,12 @@ export default function Home() {
   useEffect(() => {
     if (!isLoading) {
       if (isAuthenticated && user) {
-        // All authenticated users go to unified dashboard
-        router.push("/dashboard");
+        // All users go to login
+        router.push('/login');
+      } else {
+        // Not authenticated - redirect to login
+        router.push('/login');
       }
-      // If not authenticated, AuthProvider will auto-login SuperAdmin
     }
   }, [isLoading, isAuthenticated, user, isSuperAdmin, router]);
 

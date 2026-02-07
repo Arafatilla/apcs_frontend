@@ -134,7 +134,7 @@ const ManageWorkspacesPage = () => {
             <SidebarComponent />
 
             <main className="flex-1 ml-64 min-w-0">
-                <Header />
+                <Header showSearch />
 
                 <div className="p-8">
                     <div className="max-w-5xl mx-auto">
