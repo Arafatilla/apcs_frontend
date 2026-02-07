@@ -151,6 +151,19 @@ class ApiService {
     return null;
   }
 
+  private getHeaders(): HeadersInit {
+    const token = this.getToken();
+    const headers: HeadersInit = {
+      "Content-Type": "application/json",
+    };
+    
+    if (token) {
+      (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
+    }
+    
+    return headers;
+  }
+
   private async request<T>(
     endpoint: string,
     options: RequestInit = {}
@@ -696,6 +709,220 @@ class ApiService {
       throw new Error("Failed to communicate with agent");
     }
   }
+
+  // ═══════════════════════════════════════════════════════════════
+  // Document Management Methods
+  // ═══════════════════════════════════════════════════════════════
+
+  // Create folder
+  async createFolder(spaceId: string, data: CreateDocumentData): Promise<ApiResponse<Document>> {
+    const response = await fetch(`${API_BASE_URL}/spaces/${spaceId}/documents`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: JSON.stringify(data)
+    });
+    return response.json();
+  }
+
+  // Upload document with file
+  async uploadDocument(spaceId: string, file: File, data: Partial<CreateDocumentData>): Promise<ApiResponse<Document>> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('name', data.name || file.name);
+    formData.append('type', 'FILE');
+    if (data.parentId) formData.append('parentId', data.parentId);
+    if (data.visibility) formData.append('visibility', data.visibility);
+    if (data.description) formData.append('description', data.description);
+
+    const headers = this.getHeaders();
+    delete (headers as any)['Content-Type']; // Let browser set multipart boundary
+
+    const response = await fetch(`${API_BASE_URL}/spaces/${spaceId}/documents`, {
+      method: "POST",
+      headers,
+      body: formData
+    });
+    return response.json();
+  }
+
+  // List documents in folder/root
+  async listDocuments(spaceId: string, parentId?: string): Promise<ApiResponse<Document[]>> {
+    const url = new URL(`${API_BASE_URL}/spaces/${spaceId}/documents`);
+    if (parentId) url.searchParams.set('parentId', parentId);
+    
+    const response = await fetch(url.toString(), {
+      headers: this.getHeaders()
+    });
+    return response.json();
+  }
+
+  // Get full document tree
+  async getDocumentTree(spaceId: string): Promise<ApiResponse<Document[]>> {
+    const response = await fetch(`${API_BASE_URL}/spaces/${spaceId}/documents/tree`, {
+      headers: this.getHeaders()
+    });
+    return response.json();
+  }
+
+  // Get single document
+  async getDocument(documentId: string): Promise<ApiResponse<Document>> {
+    const response = await fetch(`${API_BASE_URL}/documents/${documentId}`, {
+      headers: this.getHeaders()
+    });
+    return response.json();
+  }
+
+  // Update document metadata
+  async updateDocument(documentId: string, data: UpdateDocumentData): Promise<ApiResponse<Document>> {
+    const response = await fetch(`${API_BASE_URL}/documents/${documentId}`, {
+      method: "PUT",
+      headers: this.getHeaders(),
+      body: JSON.stringify(data)
+    });
+    return response.json();
+  }
+
+  // Move document to different folder
+  async moveDocument(documentId: string, parentId: string | null, spaceId?: string): Promise<ApiResponse<Document>> {
+    const response = await fetch(`${API_BASE_URL}/documents/${documentId}/move`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: JSON.stringify({ parentId, spaceId })
+    });
+    return response.json();
+  }
+
+  // Delete document
+  async deleteDocument(documentId: string): Promise<ApiResponse<void>> {
+    const response = await fetch(`${API_BASE_URL}/documents/${documentId}`, {
+      method: "DELETE",
+      headers: this.getHeaders()
+    });
+    return response.json();
+  }
+
+  // Download document
+  async downloadDocument(documentId: string): Promise<Blob> {
+    const response = await fetch(`${API_BASE_URL}/documents/${documentId}/download`, {
+      headers: this.getHeaders()
+    });
+    
+    if (!response.ok) {
+      throw new Error('Failed to download file');
+    }
+    
+    return response.blob();
+  }
+
+  // Get document permissions
+  async getDocumentPermissions(documentId: string): Promise<ApiResponse<DocumentPermission[]>> {
+    const response = await fetch(`${API_BASE_URL}/documents/${documentId}/permissions`, {
+      headers: this.getHeaders()
+    });
+    return response.json();
+  }
+
+  // Add/update permission
+  async addDocumentPermission(documentId: string, userId: string, role: DocumentRole): Promise<ApiResponse<DocumentPermission>> {
+    const response = await fetch(`${API_BASE_URL}/documents/${documentId}/permissions`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: JSON.stringify({ userId, role })
+    });
+    return response.json();
+  }
+
+  // Remove permission
+  async removeDocumentPermission(documentId: string, userId: string): Promise<ApiResponse<void>> {
+    const response = await fetch(`${API_BASE_URL}/documents/${documentId}/permissions/${userId}`, {
+      method: "DELETE",
+      headers: this.getHeaders()
+    });
+    return response.json();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Document Management Types
+// ═══════════════════════════════════════════════════════════════
+
+export enum DocumentType {
+  FOLDER = "FOLDER",
+  FILE = "FILE"
+}
+
+export enum DocumentRole {
+  OWNER = "OWNER",
+  EDITOR = "EDITOR",
+  VIEWER = "VIEWER"
+}
+
+export enum DocumentVisibility {
+  PUBLIC = "PUBLIC",
+  PRIVATE = "PRIVATE"
+}
+
+export interface Document {
+  id: string;
+  name: string;
+  type: DocumentType;
+  fileUrl?: string | null;
+  fileName?: string | null;
+  fileSize?: number | null;
+  mimeType?: string | null;
+  spaceId: string;
+  parentId?: string | null;
+  path: string;
+  visibility: DocumentVisibility;
+  createdBy: string;
+  description?: string | null;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  creator: {
+    id: string;
+    name: string;
+    email: string;
+    avatarUrl: string | null;
+  };
+  parent?: {
+    id: string;
+    name: string;
+  } | null;
+  permissions?: DocumentPermission[];
+  _count?: {
+    children: number;
+    comments: number;
+  };
+}
+
+export interface DocumentPermission {
+  id: string;
+  documentId: string;
+  userId: string;
+  role: DocumentRole;
+  grantedBy: string;
+  grantedAt: string;
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+    avatarUrl: string | null;
+  };
+}
+
+export interface CreateDocumentData {
+  name: string;
+  type: DocumentType;
+  parentId?: string;
+  visibility?: DocumentVisibility;
+  description?: string;
+}
+
+export interface UpdateDocumentData {
+  name?: string;
+  description?: string;
+  visibility?: DocumentVisibility;
 }
 
 export const api = new ApiService();

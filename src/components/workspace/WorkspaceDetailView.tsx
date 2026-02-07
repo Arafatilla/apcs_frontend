@@ -34,6 +34,7 @@ import KanbanBoard from "@/components/workspace/KanbanBoard";
 import ProductBacklog from "@/components/workspace/ProductBacklog";
 import ChatWidget from "@/components/workspace/ChatWidget";
 import { DocumentWorkflowView } from "@/components/workflow";
+import DocumentExplorer from "@/components/documents/DocumentExplorer";
 import { FileCheck } from "lucide-react";
 
 interface WorkspaceDetailViewProps {
@@ -57,7 +58,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<
-    "board" | "backlog" | "members" | "sprints" | "meetings" | "workflow" | null
+    "board" | "backlog" | "members" | "sprints" | "meetings" | "workflow" | "documents" | null
   >(null);
 
   // Sprint creation state
@@ -618,6 +619,18 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                   <FileCheck size={16} /> Workflow
                 </span>
               </button>
+              <button
+                onClick={() => setActiveTab("documents")}
+                className={`px-5 py-2 rounded-xl text-sm font-bold transition-colors ${
+                  activeTab === "documents"
+                    ? "bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                    : "text-zinc-500 hover:text-zinc-700"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  📁 Documents
+                </span>
+              </button>
             </div>
 
             {/* Tab Content */}
@@ -1154,6 +1167,16 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                       email: m.user?.email,
                     }))}
                     isOwner={workspace?.ownerId === currentUser.id}
+                  />
+                </div>
+              )}
+
+              {/* Documents Tab */}
+              {activeTab === "documents" && currentUser && (
+                <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-6 min-h-[600px]">
+                  <DocumentExplorer
+                    spaceId={workspaceId}
+                    currentUserId={currentUser.id}
                   />
                 </div>
               )}
