@@ -8,7 +8,7 @@ import Header from "@/components/layout/Header";
 import WorkspaceCard from "@/components/dashboard/WorkspaceCard";
 import CreateWorkspaceModal from "@/components/modals/CreateWorkspaceModal";
 import { motion } from "framer-motion";
-import { Plus, Loader2, RefreshCw, Briefcase } from "lucide-react";
+import { Plus, Loader2, Briefcase } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { api, Space } from "@/lib/api";
 
@@ -101,22 +101,13 @@ const Dashboard = () => {
               </div>
 
               {(isSuperAdmin || isAdmin) && (
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={fetchWorkspaces}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 rounded-xl text-sm font-semibold transition-colors"
-                  >
-                    <RefreshCw size={16} />
-                    Refresh
-                  </button>
-                  <button
-                    onClick={() => setIsCreateWorkspaceModalOpen(true)}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-200 dark:shadow-indigo-900/30"
-                  >
-                    <Plus size={18} />
-                    New Workspace
-                  </button>
-                </div>
+                <button
+                  onClick={() => setIsCreateWorkspaceModalOpen(true)}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-200 dark:shadow-indigo-900/30"
+                >
+                  <Plus size={18} />
+                  New Workspace
+                </button>
               )}
             </div>
 

@@ -1,6 +1,9 @@
 /**
  * Document Validation Workflow Types and Utilities
+ * Connected to Backend API
  */
+
+import { api, DocumentReviewWorkflow, DocumentReviewer } from "./api";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -38,8 +41,11 @@ export interface Document {
   fileName?: string;
   fileSize?: number;
   fileType?: string;
+  mimeType?: string;
   createdById: string;
   createdByName: string;
+  createdByEmail?: string;
+  spaceId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -54,78 +60,185 @@ export interface DocumentWorkflow {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// Local Storage Persistence (for demo purposes)
+// Mappers
 // ═══════════════════════════════════════════════════════════════
 
-const STORAGE_KEY = 'document_workflows';
-
-export function getWorkflows(spaceId: string): DocumentWorkflow[] {
-  if (typeof window === 'undefined') return [];
-  const key = `${STORAGE_KEY}_${spaceId}`;
-  const stored = localStorage.getItem(key);
-  if (!stored) {
-    console.log('📋 [Workflow] No workflows found in localStorage for space:', spaceId);
-    return [];
+function mapBackendToFrontend(backendWorkflow: DocumentReviewWorkflow): DocumentWorkflow {
+  // Handle case where reviewers might be undefined or null
+  const reviewers = backendWorkflow.reviewers || [];
+  
+  if (!Array.isArray(reviewers)) {
+    console.warn('[mapBackendToFrontend] reviewers is not an array:', backendWorkflow);
+    return {
+      id: backendWorkflow.id,
+      document: {
+        id: backendWorkflow.id,
+        title: backendWorkflow.title,
+        description: backendWorkflow.description,
+        fileUrl: backendWorkflow.documentUrl,
+        fileName: backendWorkflow.fileName,
+        fileSize: backendWorkflow.fileSize,
+        fileType: backendWorkflow.mimeType,
+        createdById: backendWorkflow.createdBy,
+        createdByName: backendWorkflow.creator?.name || 'Unknown',
+        createdByEmail: backendWorkflow.creator?.email,
+        spaceId: backendWorkflow.spaceId || undefined,
+        createdAt: backendWorkflow.createdAt,
+        updatedAt: backendWorkflow.updatedAt,
+      },
+      validators: [],
+      status: 'draft',
+      createdAt: backendWorkflow.createdAt,
+      updatedAt: backendWorkflow.updatedAt,
+    };
   }
+
+  const validators: Validator[] = reviewers.map((r, index) => {
+    // Type assertion for comments since backend includes them but type might not
+    const reviewerWithComments = r as typeof r & { comments?: Array<{
+      id: string;
+      userId: string;
+      content: string;
+      createdAt: string;
+      author?: { name: string; email: string; avatarUrl?: string | null };
+      replies?: Array<{
+        id: string;
+        userId: string;
+        content: string;
+        createdAt: string;
+        author?: { name: string; email: string; avatarUrl?: string | null };
+      }>;
+    }> };
+    
+    return {
+      id: r.id,
+      userId: r.reviewerId,
+      userName: r.reviewer?.name || 'Unknown User',
+      userEmail: r.reviewer?.email,
+      avatarUrl: r.reviewer?.avatarUrl || undefined,
+      status: r.status.toLowerCase() as ValidationStatus,
+      note: undefined, // Backend doesn't support notes on reviewers yet
+      comments: (reviewerWithComments.comments || []).map((c) => ({
+        id: c.id,
+        authorId: c.userId || c.authorId || '',
+        authorName: c.author?.name || 'Unknown',
+        content: c.content,
+        createdAt: c.createdAt,
+        replies: (c.replies || []).map((r: { id: string; userId?: string; authorId?: string; content: string; createdAt: string; author?: { name: string } }) => ({
+          id: r.id,
+          authorId: r.userId || r.authorId || '',
+          authorName: r.author?.name || 'Unknown',
+          content: r.content,
+          createdAt: r.createdAt,
+        }))
+      })),
+      notifiedAt: undefined,
+      validatedAt: r.reviewedAt,
+      order: index, // Order maintained by array position
+    };
+  });
+
+  const allApproved = validators.length > 0 && validators.every(v => v.status === 'approved');
+  const anyRejected = validators.some(v => v.status === 'rejected');
+
+  let status: DocumentWorkflow['status'] = 'draft';
+  if (validators.length > 0) status = 'in_progress';
+  if (allApproved) status = 'completed';
+  if (anyRejected) status = 'rejected';
+
+  // Override if backend has status (it does, but simple string)
+
+  return {
+    id: backendWorkflow.id,
+    document: {
+      id: backendWorkflow.id, // Document ID same as workflow ID in this simple model? Or virtual.
+      title: backendWorkflow.title,
+      description: backendWorkflow.description,
+      fileUrl: backendWorkflow.documentUrl,
+      fileName: backendWorkflow.fileName,
+      fileSize: backendWorkflow.fileSize,
+      fileType: backendWorkflow.mimeType,
+      createdById: backendWorkflow.createdBy,
+      createdByName: backendWorkflow.creator?.name || 'Unknown',
+      createdByEmail: backendWorkflow.creator?.email,
+      spaceId: backendWorkflow.spaceId || undefined,
+      createdAt: backendWorkflow.createdAt,
+      updatedAt: backendWorkflow.updatedAt,
+    },
+    validators,
+    status,
+    createdAt: backendWorkflow.createdAt,
+    updatedAt: backendWorkflow.updatedAt,
+  };
+}
+//
+// ═══════════════════════════════════════════════════════════════
+// Workflow Operations (Async API Calls)
+// ═══════════════════════════════════════════════════════════════
+
+export async function getWorkflows(spaceId: string): Promise<DocumentWorkflow[]> {
   try {
-    const workflows = JSON.parse(stored);
-    console.log('📋 [Workflow] Loaded', workflows.length, 'workflow(s) from localStorage');
-    return workflows;
-  } catch {
-    console.error('❌ [Workflow] Failed to parse workflows from localStorage');
+    console.log('[DEBUG] getWorkflows - Fetching workflows for spaceId:', spaceId);
+    const response = await api.getCreatedWorkflows(spaceId);
+    console.log('[DEBUG] getWorkflows - API response:', { 
+      success: response.success, 
+      count: response.data?.length || 0 
+    });
+    if (response && Array.isArray(response.data)) {
+      const workflows = response.data.map(mapBackendToFrontend);
+      console.log('[DEBUG] getWorkflows - Mapped workflows:', workflows.map(w => ({
+        id: w.id,
+        title: w.document.title,
+        createdBy: w.document.createdById,
+        createdByName: w.document.createdByName
+      })));
+      return workflows;
+    }
+    return [];
+  } catch (error) {
+    console.error("Failed to fetch workflows:", error);
     return [];
   }
 }
 
-export function saveWorkflows(spaceId: string, workflows: DocumentWorkflow[]): void {
-  if (typeof window === 'undefined') return;
-  const key = `${STORAGE_KEY}_${spaceId}`;
-  localStorage.setItem(key, JSON.stringify(workflows));
-  console.log('💾 [Workflow] Saved', workflows.length, 'workflow(s) to localStorage');
-  console.log('💡 [Workflow] Demo Mode: Data stored in browser only (not in database)');
+export async function getAssignedWorkflows(): Promise<DocumentWorkflow[]> {
+  try {
+    const response = await api.getAssignedWorkflows();
+    if (response && Array.isArray(response.data)) {
+      return response.data.map(mapBackendToFrontend);
+    }
+    return [];
+  } catch (error) {
+    console.error("Failed to fetch assigned workflows:", error);
+    return [];
+  }
 }
 
-export function getWorkflowById(spaceId: string, workflowId: string): DocumentWorkflow | null {
-  const workflows = getWorkflows(spaceId);
-  return workflows.find(w => w.id === workflowId) || null;
-}
-
-// ═══════════════════════════════════════════════════════════════
-// Workflow Operations
-// ═══════════════════════════════════════════════════════════════
-
-export function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-}
-
-export function createWorkflow(
+export async function createWorkflow(
   spaceId: string,
   document: Omit<Document, 'id' | 'createdAt' | 'updatedAt'>
-): DocumentWorkflow {
-  const now = new Date().toISOString();
-  const workflow: DocumentWorkflow = {
-    id: generateId(),
-    document: {
-      ...document,
-      id: generateId(),
-      createdAt: now,
-      updatedAt: now,
-    },
-    validators: [],
-    status: 'draft',
-    createdAt: now,
-    updatedAt: now,
-  };
+): Promise<DocumentWorkflow> {
+  const response = await api.createWorkflow({
+    title: document.title,
+    description: document.description,
+    documentUrl: document.fileUrl || "https://example.com/placeholder",
+    fileName: document.fileName || "unknown.pdf",
+    fileSize: document.fileSize || 0,
+    mimeType: document.fileType || "application/pdf",
+    spaceId: spaceId,
+    reviewerIds: [] // Initially empty
+  });
 
-  const workflows = getWorkflows(spaceId);
-  workflows.push(workflow);
-  saveWorkflows(spaceId, workflows);
-  console.log('✅ [Workflow] Created new workflow:', workflow.id, '-', workflow.document.title);
+  // API returns ApiResponse<DocumentReviewWorkflow>
+  if (!response.success || !response.data) {
+    console.error("API Unexpected Response:", response);
+    throw new Error(response.message || "Failed to create workflow - invalid response from server");
+  }
 
-  return workflow;
+  return mapBackendToFrontend(response.data);
 }
 
-export function addValidator(
+export async function addValidator(
   spaceId: string,
   workflowId: string,
   validator: {
@@ -135,181 +248,161 @@ export function addValidator(
     avatarUrl?: string;
     note?: string;
   },
-  position?: number // If undefined, add at end
-): DocumentWorkflow | null {
-  const workflows = getWorkflows(spaceId);
-  const workflow = workflows.find(w => w.id === workflowId);
-  if (!workflow) return null;
-
-  const newValidator: Validator = {
-    id: generateId(),
-    userId: validator.userId,
-    userName: validator.userName,
-    userEmail: validator.userEmail,
-    avatarUrl: validator.avatarUrl,
-    status: 'pending',
-    note: validator.note,
-    comments: [],
-    order: 0,
-  };
-
-  // Insert at position or at end
-  const insertPos = position !== undefined ? position : workflow.validators.length;
-  workflow.validators.splice(insertPos, 0, newValidator);
-
-  // Recalculate order
-  workflow.validators.forEach((v, idx) => {
-    v.order = idx;
-  });
-
-  workflow.updatedAt = new Date().toISOString();
-  
-  // If we have validators and status is draft, change to in_progress
-  if (workflow.validators.length > 0 && workflow.status === 'draft') {
-    workflow.status = 'in_progress';
+  position?: number
+): Promise<DocumentWorkflow | null> {
+  // Check if validator is external (placeholder ID) and needs invitation
+  let userIdToUse = validator.userId;
+  if (userIdToUse.startsWith("external-") && validator.userEmail) {
+    try {
+      const response = await api.inviteReviewer(validator.userEmail, validator.userName);
+      // API returns ApiResponse<{ id, name, email, avatarUrl }>
+      if (response.success && response.data && response.data.id) {
+        userIdToUse = response.data.id;
+      } else {
+        throw new Error("Failed to find user. Please ensure they are registered in the system.");
+      }
+    } catch (err) {
+      console.error("Failed to verify user:", err);
+      throw err; // Stop and re-throw so the UI can catch the specific error
+    }
   }
 
-  saveWorkflows(spaceId, workflows);
-  console.log('➕ [Workflow] Added validator:', validator.userName, 'to workflow:', workflow.id);
-  return workflow;
+  try {
+    const response = await api.addReviewers(workflowId, [userIdToUse]);
+
+    // API returns ApiResponse<DocumentReviewWorkflow>
+    if (response.success && response.data) {
+      return mapBackendToFrontend(response.data);
+    }
+    
+    // If response is not successful, throw an error with the message
+    throw new Error(response.message || "Failed to add reviewer");
+  } catch (e) {
+    console.error("Failed to add validator:", e);
+    // Re-throw the error so the UI can display it
+    if (e instanceof Error) {
+      throw e;
+    }
+    throw new Error("Failed to add validator");
+  }
 }
 
-export function removeValidator(
+export async function removeValidator(
   spaceId: string,
   workflowId: string,
   validatorId: string
-): DocumentWorkflow | null {
-  const workflows = getWorkflows(spaceId);
-  const workflow = workflows.find(w => w.id === workflowId);
-  if (!workflow) return null;
-
-  workflow.validators = workflow.validators.filter(v => v.id !== validatorId);
-
-  // Recalculate order
-  workflow.validators.forEach((v, idx) => {
-    v.order = idx;
-  });
-
-  workflow.updatedAt = new Date().toISOString();
-  saveWorkflows(spaceId, workflows);
-  console.log('➖ [Workflow] Removed validator from workflow:', workflowId);
-  return workflow;
+): Promise<DocumentWorkflow | null> {
+  // Backend doesn't support removing reviewers yet via API!
+  // Fallback to local filtering for UI demo, but this won't persist to DB.
+  // Ideally, implemented DELETE endpoint.
+  console.warn("Remove validator not implemented in backend API yet");
+  return null;
 }
 
-export function updateValidatorStatus(
+export async function updateValidatorStatus(
   spaceId: string,
   workflowId: string,
-  validatorId: string,
+  reviewerId: string, // Changed from validatorId to reviewerId (user ID)
   status: ValidationStatus
-): DocumentWorkflow | null {
-  const workflows = getWorkflows(spaceId);
-  const workflow = workflows.find(w => w.id === workflowId);
-  if (!workflow) return null;
+): Promise<DocumentWorkflow | null> {
+  // Backend API expects reviewerId (user ID), not validatorId (DocumentReviewer record ID)
+  // The backend verifies that the current user matches the reviewerId
 
-  const validator = workflow.validators.find(v => v.id === validatorId);
-  if (!validator) return null;
+  // Status in API expects 'APPROVED' | 'REJECTED'
+  if (status === 'pending') return null; // Can't revert to pending in this API model yet
 
-  validator.status = status;
-  validator.validatedAt = new Date().toISOString();
+  try {
+    const response = await api.updateReviewStatus(workflowId, reviewerId, status.toUpperCase() as 'APPROVED' | 'REJECTED');
 
-  // Update overall workflow status
-  const allApproved = workflow.validators.every(v => v.status === 'approved');
-  const anyRejected = workflow.validators.some(v => v.status === 'rejected');
-
-  if (anyRejected) {
-    workflow.status = 'rejected';
-  } else if (allApproved && workflow.validators.length > 0) {
-    workflow.status = 'completed';
-  } else {
-    workflow.status = 'in_progress';
+    // API returns ApiResponse<DocumentReviewWorkflow>
+    if (response.success && response.data) {
+      return mapBackendToFrontend(response.data);
+    }
+    
+    throw new Error(response.message || "Failed to update reviewer status");
+  } catch (e) {
+    console.error("Failed to update status:", e);
+    if (e instanceof Error) {
+      throw e;
+    }
+    throw new Error("Failed to update reviewer status");
   }
-
-  workflow.updatedAt = new Date().toISOString();
-  saveWorkflows(spaceId, workflows);
-  console.log('✓ [Workflow] Updated validator status to:', status, 'for workflow:', workflowId);
-  return workflow;
 }
 
-export function addComment(
+export async function addComment(
   spaceId: string,
   workflowId: string,
-  validatorId: string,
+  reviewerId: string, // Changed from validatorId to reviewerId (user ID)
   comment: {
     authorId: string;
     authorName: string;
     content: string;
   }
-): DocumentWorkflow | null {
-  const workflows = getWorkflows(spaceId);
-  const workflow = workflows.find(w => w.id === workflowId);
-  if (!workflow) return null;
+): Promise<DocumentWorkflow | null> {
+  try {
+    // Backend `addReviewComment` adds comment to the workflow/reviewer.
+    // It uses current user as author and expects reviewerId (user ID)
+    await api.addReviewComment(workflowId, reviewerId, comment.content);
+    // Refetch fresh workflow
+    const response = await api.getWorkflowById(workflowId);
 
-  const validator = workflow.validators.find(v => v.id === validatorId);
-  if (!validator) return null;
-
-  const newComment: ValidationComment = {
-    id: generateId(),
-    authorId: comment.authorId,
-    authorName: comment.authorName,
-    content: comment.content,
-    createdAt: new Date().toISOString(),
-  };
-
-  validator.comments.push(newComment);
-  workflow.updatedAt = new Date().toISOString();
-  saveWorkflows(spaceId, workflows);
-  console.log('💬 [Workflow] Added comment by:', comment.authorName);
-  return workflow;
+    // API returns ApiResponse<DocumentReviewWorkflow>
+    if (response.success && response.data) {
+      return mapBackendToFrontend(response.data);
+    }
+    
+    throw new Error(response.message || "Failed to add comment");
+  } catch (e) {
+    console.error("Failed to add comment:", e);
+    if (e instanceof Error) {
+      throw e;
+    }
+    throw new Error("Failed to add comment");
+  }
 }
 
-export function updateValidatorNote(
+export async function updateValidatorNote(
   spaceId: string,
   workflowId: string,
   validatorId: string,
   note: string
-): DocumentWorkflow | null {
-  const workflows = getWorkflows(spaceId);
-  const workflow = workflows.find(w => w.id === workflowId);
-  if (!workflow) return null;
-
-  const validator = workflow.validators.find(v => v.id === validatorId);
-  if (!validator) return null;
-
-  validator.note = note;
-  workflow.updatedAt = new Date().toISOString();
-  saveWorkflows(spaceId, workflows);
-  return workflow;
+): Promise<DocumentWorkflow | null> {
+  console.warn("Notes not implemented API backend");
+  return null;
 }
 
-export function resendNotification(
+export async function resendNotification(
   spaceId: string,
   workflowId: string,
   validatorId: string
-): DocumentWorkflow | null {
-  const workflows = getWorkflows(spaceId);
-  const workflow = workflows.find(w => w.id === workflowId);
-  if (!workflow) return null;
+): Promise<DocumentWorkflow | null> {
+  console.log("Mock notification resend");
+  const response = await api.getWorkflowById(workflowId);
 
-  const validator = workflow.validators.find(v => v.id === validatorId);
-  if (!validator) return null;
-
-  validator.notifiedAt = new Date().toISOString();
-  workflow.updatedAt = new Date().toISOString();
-  saveWorkflows(spaceId, workflows);
+  // API returns ApiResponse<DocumentReviewWorkflow>
+  if (response.success && response.data) {
+    return mapBackendToFrontend(response.data);
+  }
   
-  // In a real app, this would trigger an email/notification
-  console.log(`Notification resent to ${validator.userName}`);
-  
-  return workflow;
+  return null;
 }
 
-export function deleteWorkflow(spaceId: string, workflowId: string): boolean {
-  const workflows = getWorkflows(spaceId);
-  const filtered = workflows.filter(w => w.id !== workflowId);
-  if (filtered.length === workflows.length) return false;
-  saveWorkflows(spaceId, filtered);
-  console.log('🗑️ [Workflow] Deleted workflow:', workflowId);
-  return true;
+export async function deleteWorkflow(spaceId: string, workflowId: string): Promise<boolean> {
+  try {
+    const response = await api.deleteWorkflow(workflowId);
+    
+    if (response.success) {
+      return true;
+    }
+    
+    throw new Error(response.message || "Failed to delete workflow");
+  } catch (e) {
+    console.error("Failed to delete workflow:", e);
+    if (e instanceof Error) {
+      throw e;
+    }
+    throw new Error("Failed to delete workflow");
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════
