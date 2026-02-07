@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { Search, Settings, Crown, Shield, User } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
-import NotificationDropdown from "./NotificationDropdown";
 import { useRouter } from "next/navigation";
 
 interface HeaderProps {
@@ -14,7 +13,6 @@ interface HeaderProps {
 const Header = ({ showSearch = false }: HeaderProps) => {
   const { user } = useAuth();
   const router = useRouter();
-  const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
 
   const getInitials = (name: string, email: string) => {
     if (name) {
@@ -56,10 +54,8 @@ const Header = ({ showSearch = false }: HeaderProps) => {
         </div>
       )}
 
-      {/* Right Actions - Notification, Settings, Profile */}
+      {/* Right Actions - Settings, Profile */}
       <div className="flex items-center space-x-4 ml-auto">
-        <NotificationDropdown />
-
         <motion.button
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}

@@ -19,9 +19,15 @@ import {
   FolderOpen,
   Grid3x3,
   List,
-  ChevronRight
+  ChevronRight,
+  X,
+  Maximize2,
+  ExternalLink,
+  FileText,
+  Image as ImageIcon,
+  AlertCircle
 } from 'lucide-react';
-import { api, Document, DocumentType, DocumentVisibility, DocumentRole } from '@/lib/api';
+import { api, Document, DocumentType, DocumentVisibility, DocumentRole, isGoogleDocUrl, getGoogleDocEmbedUrl } from '@/lib/api';
 import {
   getFileIcon,
   formatFileSize,
@@ -29,7 +35,8 @@ import {
   filterDocuments,
   canEditDocument,
   canDeleteDocument,
-  downloadFile
+  downloadFile,
+  isViewableFile
 } from '@/lib/documents';
 
 interface DocumentExplorerProps {
@@ -153,8 +160,9 @@ export default function DocumentExplorer({ spaceId, currentUserId }: DocumentExp
       {/* Header */}
       <div className="bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 p-4">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
-            📁 Documents
+          <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+            <Folder size={24} className="text-indigo-600 dark:text-indigo-400" />
+            Documents
           </h2>
           
           <div className="flex items-center gap-2">
@@ -284,6 +292,15 @@ export default function DocumentExplorer({ spaceId, currentUserId }: DocumentExp
           onUpload={handleFileUpload}
         />
       )}
+
+      {/* Document Preview Modal */}
+      {selectedDocument && selectedDocument.type !== DocumentType.FOLDER && (
+        <DocumentPreviewModal
+          document={selectedDocument}
+          onClose={() => setSelectedDocument(null)}
+          onDownload={() => handleDownload(selectedDocument)}
+        />
+      )}
     </div>
   );
 }
@@ -299,8 +316,12 @@ function DocumentCard({ document, currentUserId, onClick, onDelete, onDownload }
       className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 cursor-pointer hover:shadow-lg transition-shadow"
       onClick={onClick}
     >
-      <div className="text-4xl mb-3">
-        {isFolder ? '📁' : getFileIcon(document.mimeType)}
+      <div className="mb-3 flex items-center justify-center">
+        {isFolder ? (
+          <Folder size={48} className="text-indigo-600 dark:text-indigo-400" />
+        ) : (
+          <span className="text-4xl">{getFileIcon(document.mimeType)}</span>
+        )}
       </div>
       
       <h3 className="font-medium text-sm text-zinc-900 dark:text-zinc-100 truncate mb-1">
@@ -353,8 +374,12 @@ function DocumentListItem({ document, currentUserId, onClick, onDelete, onDownlo
       onClick={onClick}
     >
       <div className="flex items-center gap-4 flex-1 min-w-0">
-        <div className="text-2xl flex-shrink-0">
-          {isFolder ? '📁' : getFileIcon(document.mimeType)}
+        <div className="shrink-0">
+          {isFolder ? (
+            <Folder size={24} className="text-indigo-600 dark:text-indigo-400" />
+          ) : (
+            <span className="text-2xl">{getFileIcon(document.mimeType)}</span>
+          )}
         </div>
         
         <div className="flex-1 min-w-0">
@@ -439,6 +464,267 @@ function CreateFolderModal({ onClose, onCreate }: any) {
         </form>
       </motion.div>
     </div>
+  );
+}
+
+// Document Preview Modal
+function DocumentPreviewModal({ document, onClose, onDownload }: { document: Document; onClose: () => void; onDownload: () => void }) {
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    let blobUrl: string | null = null;
+    let isMounted = true;
+
+    const loadPreview = async () => {
+      setIsLoading(true);
+      setError('');
+      
+      try {
+        // Check if it's a Google Doc
+        if (document.url && isGoogleDocUrl(document.url)) {
+          if (isMounted) {
+            setPreviewUrl(getGoogleDocEmbedUrl(document.url));
+            setIsLoading(false);
+          }
+          return;
+        }
+
+        // For files, always use download endpoint to get blob URL for preview
+        // This ensures authentication works and we can preview images/PDFs properly
+        if (document.type === DocumentType.FILE && document.fileName) {
+          try {
+            const blob = await api.downloadDocument(document.id);
+            blobUrl = window.URL.createObjectURL(blob);
+            if (isMounted) {
+              setPreviewUrl(blobUrl);
+              setIsLoading(false);
+            }
+          } catch (err) {
+            console.error('Preview error:', err);
+            if (isMounted) {
+              setError('Unable to load preview. Please download the file.');
+              setIsLoading(false);
+            }
+          }
+        } else if (document.fileUrl) {
+          // Fallback: try direct URL if available (for non-file documents or external URLs)
+          let previewUrlToSet: string;
+          
+          if (document.fileUrl.startsWith('http://') || document.fileUrl.startsWith('https://')) {
+            previewUrlToSet = document.fileUrl;
+          } else {
+            const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+            const serverBase = API_BASE_URL.replace('/api', '');
+            previewUrlToSet = `${serverBase}${document.fileUrl}`;
+          }
+          
+          if (isMounted) {
+            setPreviewUrl(previewUrlToSet);
+            setIsLoading(false);
+          }
+        } else {
+          if (isMounted) {
+            setError('No preview available for this document type.');
+            setIsLoading(false);
+          }
+        }
+      } catch (err) {
+        console.error('Preview error:', err);
+        if (isMounted) {
+          setError('Failed to load preview');
+          setIsLoading(false);
+        }
+      }
+    };
+
+    loadPreview();
+
+    // Cleanup blob URL on unmount or document change
+    return () => {
+      isMounted = false;
+      if (blobUrl) {
+        window.URL.revokeObjectURL(blobUrl);
+      }
+    };
+  }, [document.id, document.url, document.fileUrl]);
+
+  const isImage = document.mimeType?.startsWith('image/');
+  const isPDF = document.mimeType === 'application/pdf';
+  const isText = document.mimeType === 'text/plain' || document.mimeType?.startsWith('text/');
+  const isGoogleDoc = document.url && isGoogleDocUrl(document.url);
+  const canPreview = isImage || isPDF || isText || isGoogleDoc;
+
+  return (
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="fixed inset-0 bg-black/80 dark:bg-black/90 backdrop-blur-sm z-[100] flex items-center justify-center p-4"
+        onClick={onClose}
+      >
+        <motion.div
+          initial={{ scale: 0.95, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={{ scale: 0.95, opacity: 0 }}
+          className={`bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 flex flex-col ${
+            isFullscreen ? 'w-full h-full max-w-none max-h-none' : 'w-full max-w-6xl max-h-[90vh]'
+          }`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between p-4 border-b border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <div className="w-10 h-10 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+                {isImage ? (
+                  <ImageIcon size={20} />
+                ) : isPDF ? (
+                  <FileText size={20} />
+                ) : (
+                  <File size={20} />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                  {document.name}
+                </h3>
+                {document.fileSize && (
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {formatFileSize(document.fileSize)}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {canPreview && previewUrl && (
+                <button
+                  onClick={() => setIsFullscreen(!isFullscreen)}
+                  className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+                  title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                >
+                  <Maximize2 size={18} className="text-zinc-600 dark:text-zinc-400" />
+                </button>
+              )}
+              {document.fileUrl && (
+                <a
+                  href={document.fileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+                  title="Open in new tab"
+                >
+                  <ExternalLink size={18} className="text-zinc-600 dark:text-zinc-400" />
+                </a>
+              )}
+              <button
+                onClick={onDownload}
+                className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+                title="Download"
+              >
+                <Download size={18} className="text-zinc-600 dark:text-zinc-400" />
+              </button>
+              <button
+                onClick={onClose}
+                className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+              >
+                <X size={18} className="text-zinc-600 dark:text-zinc-400" />
+              </button>
+            </div>
+          </div>
+
+          {/* Preview Content */}
+          <div className="flex-1 overflow-auto p-6 bg-zinc-50 dark:bg-zinc-950">
+            {isLoading ? (
+              <div className="flex items-center justify-center h-64">
+                <div className="text-center">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
+                  <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading preview...</p>
+                </div>
+              </div>
+            ) : error ? (
+              <div className="flex flex-col items-center justify-center h-64 text-center">
+                <AlertCircle size={48} className="text-zinc-400 mb-4" />
+                <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400 mb-2">{error}</p>
+                <button
+                  onClick={onDownload}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition-colors"
+                >
+                  <Download size={16} />
+                  Download File
+                </button>
+              </div>
+            ) : canPreview && previewUrl ? (
+              <div className="w-full h-full flex items-center justify-center">
+                {isGoogleDoc ? (
+                  <iframe
+                    src={previewUrl}
+                    className="w-full h-full min-h-[600px] border border-zinc-200 dark:border-zinc-800 rounded-lg"
+                    title={document.name}
+                  />
+                ) : isImage ? (
+                  <div className="flex items-center justify-center">
+                    <img
+                      src={previewUrl}
+                      alt={document.name}
+                      className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-lg"
+                      onError={() => setError('Failed to load image')}
+                    />
+                  </div>
+                ) : isPDF ? (
+                  <iframe
+                    src={previewUrl}
+                    className="w-full h-full min-h-[600px] border border-zinc-200 dark:border-zinc-800 rounded-lg"
+                    title={document.name}
+                  />
+                ) : isText ? (
+                  <div className="w-full max-w-4xl bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 p-6">
+                    <iframe
+                      src={previewUrl}
+                      className="w-full h-full min-h-[400px] border-none"
+                      title={document.name}
+                    />
+                  </div>
+                ) : (
+                  <div className="text-center">
+                    <File size={64} className="text-zinc-400 mx-auto mb-4" />
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
+                      Preview not available for this file type
+                    </p>
+                    <button
+                      onClick={onDownload}
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition-colors"
+                    >
+                      <Download size={16} />
+                      Download File
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-64 text-center">
+                <File size={64} className="text-zinc-400 mb-4" />
+                <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400 mb-2">
+                  Preview not available for this file type
+                </p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
+                  {document.mimeType || 'Unknown file type'}
+                </p>
+                <button
+                  onClick={onDownload}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition-colors"
+                >
+                  <Download size={16} />
+                  Download File
+                </button>
+              </div>
+            )}
+          </div>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
   );
 }
 
