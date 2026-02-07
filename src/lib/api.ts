@@ -669,16 +669,6 @@ class ApiService {
     return this.request<Folder[]>(`/spaces/${spaceId}/folders`);
   }
 
-  async createFolder(
-    spaceId: string,
-    data: CreateFolderData
-  ): Promise<ApiResponse<Folder>> {
-    return this.request<Folder>(`/spaces/${spaceId}/folders`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    });
-  }
-
   async deleteFolder(
     spaceId: string,
     folderId: string
@@ -701,39 +691,6 @@ class ApiService {
     );
   }
 
-  /**
-   * Upload a file (multipart) into a folder in the workspace.
-   */
-  async uploadDocument(
-    spaceId: string,
-    folderId: string,
-    file: File
-  ): Promise<ApiResponse<Document>> {
-    const token = this.getToken();
-    const formData = new FormData();
-    formData.append("file", file);
-
-    const headers: HeadersInit = {};
-    if (token) {
-      (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
-    }
-
-    const url = `${API_BASE_URL}/spaces/${spaceId}/folders/${folderId}/documents/upload`;
-    const response = await fetch(url, {
-      method: "POST",
-      headers,
-      body: formData,
-    });
-
-    const contentType = response.headers.get("content-type");
-    if (!contentType?.includes("application/json")) {
-      const text = await response.text();
-      throw new Error(text || "Upload failed");
-    }
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Upload failed");
-    return data;
-  }
 
   /**
    * Create a new document (e.g. .doc) in a folder with optional initial content.
@@ -749,17 +706,6 @@ class ApiService {
         method: "POST",
         body: JSON.stringify(data),
       }
-    );
-  }
-
-  async deleteDocument(
-    spaceId: string,
-    folderId: string,
-    documentId: string
-  ): Promise<ApiResponse<void>> {
-    return this.request<void>(
-      `/spaces/${spaceId}/folders/${folderId}/documents/${documentId}`,
-      { method: "DELETE" }
     );
   }
 
