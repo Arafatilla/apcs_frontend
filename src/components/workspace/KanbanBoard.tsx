@@ -41,6 +41,8 @@ interface KanbanBoardProps {
   sprints?: Sprint[];
   triggerAddToFirstColumn?: boolean;
   onAddTriggered?: () => void;
+  isScrumMaster?: boolean;
+  currentUserId?: string;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -108,6 +110,8 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
   sprints,
   triggerAddToFirstColumn,
   onAddTriggered,
+  isScrumMaster = false,
+  currentUserId,
 }) => {
   // SCRUM sprint selector
   const [selectedSprintId, setSelectedSprintId] = useState<string | null>(null);
@@ -185,6 +189,15 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
     columnId: string;
     card: ApiBoardCard;
   } | null>(null);
+
+  // Get the selected sprint to check its status
+  const selectedSprint = sprints?.find((s) => s.id === selectedSprintId);
+  const isSprintActive = selectedSprint?.status === "ACTIVE";
+  
+  // Check if user can edit the board
+  const canEditBoard = methodology === "KANBAN" || (methodology === "SCRUM" && isScrumMaster);
+  // Board is "published" (viewable by team) when sprint is ACTIVE
+  const canViewBoard = methodology === "KANBAN" || (methodology === "SCRUM" && isSprintActive);
 
   // Focus input when adding card
   useEffect(() => {
@@ -486,47 +499,67 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
       )}
       {/* SCRUM Sprint Selector */}
       {methodology === "SCRUM" && (
-        <div className="mb-6 flex items-center gap-4 flex-wrap">
-          <div className="flex items-center gap-2">
-            <Target size={18} className="text-indigo-500" />
-            <span className="text-sm font-bold text-zinc-700 dark:text-zinc-300">
-              Sprint Board:
-            </span>
-          </div>
-          {sprints && sprints.length > 0 ? (
-            <div className="flex gap-2 flex-wrap">
-              {sprints.map((sprint) => (
-                <button
-                  key={sprint.id}
-                  onClick={() => setSelectedSprintId(sprint.id)}
-                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${selectedSprintId === sprint.id
-                      ? "bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-200 dark:shadow-indigo-900/30"
-                      : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-indigo-300"
-                    }`}
-                >
-                  {getSprintStatusIcon(sprint.status)}
-                  {sprint.name}
-                  <span
-                    className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md ${selectedSprintId === sprint.id
-                        ? "bg-white/20 text-white"
-                        : getSprintStatusColor(sprint.status)
+        <div className="mb-6 space-y-4">
+          <div className="flex items-center gap-4 flex-wrap">
+            <div className="flex items-center gap-2">
+              <Target size={18} className="text-indigo-500" />
+              <span className="text-sm font-bold text-zinc-700 dark:text-zinc-300">
+                Sprint Board:
+              </span>
+            </div>
+            {sprints && sprints.length > 0 ? (
+              <div className="flex gap-2 flex-wrap">
+                {sprints.map((sprint) => (
+                  <button
+                    key={sprint.id}
+                    onClick={() => setSelectedSprintId(sprint.id)}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${selectedSprintId === sprint.id
+                        ? "bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-200 dark:shadow-indigo-900/30"
+                        : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-indigo-300"
                       }`}
                   >
-                    {sprint.status}
-                  </span>
-                </button>
-              ))}
+                    {getSprintStatusIcon(sprint.status)}
+                    {sprint.name}
+                    <span
+                      className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md ${selectedSprintId === sprint.id
+                          ? "bg-white/20 text-white"
+                          : getSprintStatusColor(sprint.status)
+                        }`}
+                    >
+                      {sprint.status}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-zinc-400">
+                No sprints created yet. Create a sprint to use the sprint board.
+              </p>
+            )}
+          </div>
+          {methodology === "SCRUM" && selectedSprint && !isSprintActive && (
+            <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 rounded-xl p-4">
+              <div className="flex items-start gap-3">
+                <AlertCircle size={18} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-sm font-bold text-amber-900 dark:text-amber-100 mb-1">
+                    Board Not Available
+                  </h4>
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                    {isScrumMaster
+                      ? "Organize tasks by priority and points. The board will be available to the team once the sprint is started."
+                      : "The Scrum Master is organizing the board. It will be available once the sprint starts."}
+                  </p>
+                </div>
+              </div>
             </div>
-          ) : (
-            <p className="text-sm text-zinc-400">
-              No sprints created yet. Create a sprint to use the sprint board.
-            </p>
           )}
         </div>
       )}
 
       {/* Board */}
-      <div className="flex gap-5 overflow-x-auto pb-6 min-h-[80vh]">
+      {canViewBoard ? (
+        <div className="flex gap-5 overflow-x-auto pb-6 min-h-[80vh]">
         {board.columns.map((column) => {
           const colors = getColors(columnColor(column));
           const isOverWip = column.wipLimit
@@ -542,9 +575,9 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                   ? "bg-indigo-50 dark:bg-indigo-900/10 ring-2 ring-indigo-300 dark:ring-indigo-700"
                   : "bg-zinc-100/60 dark:bg-zinc-900/40"
                 }`}
-              onDragOver={(e) => handleDragOver(e, column.id)}
-              onDragLeave={handleDragLeave}
-              onDrop={(e) => handleDrop(e, column.id)}
+              onDragOver={canEditBoard ? (e) => handleDragOver(e, column.id) : undefined}
+              onDragLeave={canEditBoard ? handleDragLeave : undefined}
+              onDrop={canEditBoard ? (e) => handleDrop(e, column.id) : undefined}
             >
               {/* Column Header */}
               <div className="px-4 pt-4 pb-2 flex items-center justify-between">
@@ -588,15 +621,16 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 </div>
 
                 {/* Column actions */}
-                <div className="relative">
-                  <button
-                    onClick={() =>
-                      setColumnMenu(columnMenu === column.id ? null : column.id)
-                    }
-                    className="p-1 rounded-lg text-zinc-400 hover:text-zinc-600 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
-                  >
-                    <MoreHorizontal size={16} />
-                  </button>
+                {canEditBoard && (
+                  <div className="relative">
+                    <button
+                      onClick={() =>
+                        setColumnMenu(columnMenu === column.id ? null : column.id)
+                      }
+                      className="p-1 rounded-lg text-zinc-400 hover:text-zinc-600 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+                    >
+                      <MoreHorizontal size={16} />
+                    </button>
                   <AnimatePresence>
                     {columnMenu === column.id && (
                       <>
@@ -630,7 +664,8 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       </>
                     )}
                   </AnimatePresence>
-                </div>
+                  </div>
+                )}
               </div>
 
               {/* WIP Limit Warning */}
@@ -650,17 +685,16 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                     key={card.id}
                     layout
                     layoutId={card.id}
-                    draggable
-                    onDragStart={(e) =>
+                    draggable={canEditBoard}
+                    onDragStart={canEditBoard ? (e) =>
                       handleDragStart(
                         e as unknown as React.DragEvent,
                         card.id,
                         column.id
-                      )
-                    }
-                    onDragEnd={handleDragEnd}
+                      ) : undefined}
+                    onDragEnd={canEditBoard ? handleDragEnd : undefined}
                     onDoubleClick={() => setDetailCard({ columnId: column.id, card })}
-                    className={`group bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-800 transition-all ${dragCardId === card.id ? "opacity-40 scale-95" : ""
+                    className={`group bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 ${canEditBoard ? "cursor-grab active:cursor-grabbing" : "cursor-default"} shadow-sm hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-800 transition-all ${dragCardId === card.id ? "opacity-40 scale-95" : ""
                       }`}
                   >
                     {/* Card top bar */}
@@ -669,20 +703,22 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                         <Hash size={10} />
                         {card.sequenceNumber}
                       </span>
-                      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => openEdit(column.id, card)}
-                          className="p-1 rounded-md text-zinc-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
-                        >
-                          <Edit3 size={12} />
-                        </button>
-                        <button
-                          onClick={() => handleRemoveCard(column.id, card.id)}
-                          className="p-1 rounded-md text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      </div>
+                      {canEditBoard && (
+                        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            onClick={() => openEdit(column.id, card)}
+                            className="p-1 rounded-md text-zinc-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
+                          >
+                            <Edit3 size={12} />
+                          </button>
+                          <button
+                            onClick={() => handleRemoveCard(column.id, card.id)}
+                            className="p-1 rounded-md text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     {/* Title */}
@@ -718,21 +754,22 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                           </span>
                         </div>
                       )}
-                      <div className="relative shrink-0">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setQuickAssignCardId(quickAssignCardId === card.id ? null : card.id);
-                          }}
-                          className="p-1 rounded-md text-zinc-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors opacity-0 group-hover:opacity-100"
-                          title="Assign task"
-                        >
-                          {card.assigneeName ? (
-                            <Edit3 size={12} />
-                          ) : (
-                            <UserPlus size={12} />
-                          )}
-                        </button>
+                      {canEditBoard && (
+                        <div className="relative shrink-0">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setQuickAssignCardId(quickAssignCardId === card.id ? null : card.id);
+                            }}
+                            className="p-1 rounded-md text-zinc-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors opacity-0 group-hover:opacity-100"
+                            title="Assign task"
+                          >
+                            {card.assigneeName ? (
+                              <Edit3 size={12} />
+                            ) : (
+                              <UserPlus size={12} />
+                            )}
+                          </button>
                         {quickAssignCardId === card.id && (
                           <>
                             <div
@@ -788,13 +825,14 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                             </motion.div>
                           </>
                         )}
-                      </div>
+                        </div>
+                      )}
                     </div>
                   </motion.div>
                 ))}
 
                 {/* Inline Add Card */}
-                {addingToCol === column.id ? (
+                {canEditBoard && addingToCol === column.id ? (
                   <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -854,7 +892,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       </button>
                     </div>
                   </motion.div>
-                ) : (
+                ) : canEditBoard ? (
                   <button
                     onClick={() => setAddingToCol(column.id)}
                     className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-zinc-400 hover:text-indigo-600 hover:bg-white dark:hover:bg-zinc-900/50 rounded-xl transition-colors"
@@ -862,15 +900,16 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
                     <Plus size={14} />
                     Add a card
                   </button>
-                )}
+                ) : null}
               </div>
             </div>
           );
         })}
 
         {/* Add Column */}
-        <div className="shrink-0 w-80">
-          {showAddColumn ? (
+        {canEditBoard && (
+          <div className="shrink-0 w-80">
+            {showAddColumn ? (
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -915,8 +954,22 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({
               Add Column
             </button>
           )}
+          </div>
+        )}
         </div>
-      </div>
+      ) : methodology === "SCRUM" && !isScrumMaster ? (
+        <div className="flex items-center justify-center py-24 bg-zinc-50 dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800">
+          <div className="text-center max-w-md">
+            <AlertCircle size={48} className="mx-auto text-amber-500 dark:text-amber-400 mb-4" />
+            <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 mb-2">
+              Board Not Available
+            </h3>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              The Scrum Master is organizing tasks by priority and points. The board will be available once published.
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {/* Edit Card Modal */}
       <AnimatePresence>

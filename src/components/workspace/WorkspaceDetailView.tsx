@@ -549,17 +549,81 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
   const handleStartSprint = async (sprintId: string) => {
     if (
       !confirm(
-        "Start this sprint? Any currently active sprint will need to be completed first."
+        "Start this sprint? Any currently active sprint will need to be completed first. Backlog items will be automatically added to the sprint board."
       )
     )
       return;
     setSprintActionLoading(sprintId);
     try {
+      // Start the sprint
       const response = await api.updateSprintStatus(sprintId, "ACTIVE");
       if (response.success && response.data) {
         setSprints((prev) =>
           prev.map((s) => (s.id === sprintId ? response.data! : s))
         );
+
+        // Fetch backlog items and add them to the sprint board (only non-terminated items)
+        try {
+          const backlogRes = await api.getSpaceBacklog(workspaceId);
+          if (backlogRes.success && backlogRes.data && backlogRes.data.length > 0) {
+            // Determine which backlog items are terminated (in completed sprints)
+            const completedSprints = sprints.filter((s) => s.status === "COMPLETED");
+            const terminatedItemIds = new Set<string>();
+            
+            // Check each completed sprint's board for matching backlog items
+            for (const sprint of completedSprints) {
+              try {
+                const boardRes = await api.getBoard(workspaceId, sprint.id);
+                if (boardRes.success && boardRes.data) {
+                  const cardTitles = boardRes.data.columns
+                    .flatMap((col) => col.cards)
+                    .map((card) => card.title.toLowerCase().trim());
+                  
+                  backlogRes.data.forEach((item) => {
+                    if (cardTitles.includes(item.title.toLowerCase().trim())) {
+                      terminatedItemIds.add(item.id);
+                    }
+                  });
+                }
+              } catch {
+                // Ignore errors for individual sprints
+              }
+            }
+            
+            // Filter out terminated items
+            const activeBacklogItems = backlogRes.data.filter(
+              (item) => !terminatedItemIds.has(item.id)
+            );
+            
+            if (activeBacklogItems.length > 0) {
+              // Get the board for this sprint to find the first column
+              const boardRes = await api.getBoard(workspaceId, sprintId);
+              if (boardRes.success && boardRes.data && boardRes.data.columns.length > 0) {
+                const firstColumn = boardRes.data.columns[0];
+                
+                // Create board cards from active (non-terminated) backlog items only
+                const createCardPromises = activeBacklogItems.map((item) =>
+                  api.createBoardCard(workspaceId, {
+                    columnId: firstColumn.id,
+                    title: item.title,
+                    description: item.description || undefined,
+                    assigneeId: item.assigneeId || undefined,
+                    sprintId: sprintId,
+                  })
+                );
+
+                await Promise.all(createCardPromises);
+                // Optionally show a success message
+                console.log(`Added ${activeBacklogItems.length} active backlog items to sprint board (${terminatedItemIds.size} terminated items excluded)`);
+              }
+            } else {
+              console.log("No active backlog items to add to sprint (all items are terminated)");
+            }
+          }
+        } catch (backlogErr) {
+          // Log error but don't fail the sprint start
+          console.error("Failed to add backlog items to sprint:", backlogErr);
+        }
       }
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to start sprint");
@@ -877,17 +941,19 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
               {activeTab === "board" && (
                 <div className="space-y-4">
                   {/* New Task Button */}
-                  <div className="flex justify-end">
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => setTriggerAddTask(!triggerAddTask)}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold transition-colors shadow-lg shadow-indigo-200 dark:shadow-indigo-900/30"
-                    >
-                      <Plus size={18} />
-                      New Task
-                    </motion.button>
-                  </div>
+                  {(workspace.methodology === "KANBAN" || (workspace.methodology === "SCRUM" && isScrumMaster)) && (
+                    <div className="flex justify-end">
+                      <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => setTriggerAddTask(!triggerAddTask)}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold transition-colors shadow-lg shadow-indigo-200 dark:shadow-indigo-900/30"
+                      >
+                        <Plus size={18} />
+                        New Task
+                      </motion.button>
+                    </div>
+                  )}
                   <KanbanBoard
                     spaceId={workspaceId}
                     methodology={workspace.methodology as "KANBAN" | "SCRUM"}
@@ -897,6 +963,8 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                     }
                     triggerAddToFirstColumn={triggerAddTask}
                     onAddTriggered={() => setTriggerAddTask(false)}
+                    isScrumMaster={isScrumMaster}
+                    currentUserId={currentUser?.id}
                   />
                 </div>
               )}
@@ -940,6 +1008,7 @@ const WorkspaceDetailView: React.FC<WorkspaceDetailViewProps> = ({
                     currentUserId={currentUser?.id || ""}
                     currentUserName={currentUser?.name || "Unknown"}
                     currentUserScrumRole={currentScrumRole}
+                    sprints={sprints}
                   />
                 </div>
               )}

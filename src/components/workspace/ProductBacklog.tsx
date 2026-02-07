@@ -13,6 +13,9 @@ import {
   ChevronUp,
   ShieldAlert,
   Loader2,
+  Filter,
+  CheckCircle,
+  Clock,
 } from "lucide-react";
 import type { SpaceMember } from "@/lib/api";
 import { api, type ApiBacklogItem } from "@/lib/api";
@@ -28,6 +31,7 @@ interface ProductBacklogProps {
   currentUserId: string;
   currentUserName: string;
   currentUserScrumRole?: string | null;
+  sprints?: Array<{ id: string; status: string }>;
 }
 
 const ProductBacklog: React.FC<ProductBacklogProps> = ({
@@ -36,10 +40,17 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
   currentUserId,
   currentUserName,
   currentUserScrumRole,
+  sprints = [],
 }) => {
   const [items, setItems] = useState<ApiBacklogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
+  // Filter state: "all" | "active" | "terminated"
+  const [filter, setFilter] = useState<"all" | "active" | "terminated">("all");
+  
+  // Track which backlog items are in completed sprints
+  const [completedBacklogItemIds, setCompletedBacklogItemIds] = useState<Set<string>>(new Set());
 
   const fetchBacklog = useCallback(async () => {
     setLoading(true);
@@ -59,6 +70,59 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
   useEffect(() => {
     fetchBacklog();
   }, [fetchBacklog]);
+
+  // Fetch completed sprint boards to determine which backlog items are terminated
+  useEffect(() => {
+    if (sprints && sprints.length > 0) {
+      const checkCompletedItems = async () => {
+        const completedSprints = sprints.filter((s) => s.status === "COMPLETED");
+        if (completedSprints.length === 0) {
+          setCompletedBacklogItemIds(new Set());
+          return;
+        }
+
+        const completedIds = new Set<string>();
+        
+        // For each completed sprint, check the board cards
+        for (const sprint of completedSprints) {
+          try {
+            const boardRes = await api.getBoard(spaceId, sprint.id);
+            if (boardRes.success && boardRes.data) {
+              // Get all card titles from the board
+              const cardTitles = boardRes.data.columns
+                .flatMap((col) => col.cards)
+                .map((card) => card.title.toLowerCase().trim());
+              
+              // Match backlog items by title
+              items.forEach((item) => {
+                if (cardTitles.includes(item.title.toLowerCase().trim())) {
+                  completedIds.add(item.id);
+                }
+              });
+            }
+          } catch {
+            // Ignore errors for individual sprints
+          }
+        }
+        
+        setCompletedBacklogItemIds(completedIds);
+      };
+
+      checkCompletedItems();
+    }
+  }, [sprints, items, spaceId]);
+
+  // Filter items based on selected filter
+  const filteredItems = React.useMemo(() => {
+    if (filter === "all") return items;
+    if (filter === "terminated") {
+      return items.filter((item) => completedBacklogItemIds.has(item.id));
+    }
+    if (filter === "active") {
+      return items.filter((item) => !completedBacklogItemIds.has(item.id));
+    }
+    return items;
+  }, [items, filter, completedBacklogItemIds]);
 
   const isProductOwner = currentUserScrumRole === "PRODUCT_OWNER";
 
@@ -203,14 +267,51 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
         </div>
       )}
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
             Product Backlog
           </h3>
           <span className="text-xs font-bold text-zinc-400 bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 rounded-lg">
-            {items.length} item{items.length !== 1 ? "s" : ""}
+            {filteredItems.length} item{filteredItems.length !== 1 ? "s" : ""}
           </span>
+        </div>
+
+        {/* Filters */}
+        <div className="flex items-center gap-2 bg-zinc-100 dark:bg-zinc-900/50 p-1 rounded-xl border border-zinc-200 dark:border-zinc-800">
+          <Filter size={14} className="text-zinc-500 ml-2" />
+          <button
+            onClick={() => setFilter("all")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              filter === "all"
+                ? "bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+            }`}
+          >
+            All ({items.length})
+          </button>
+          <button
+            onClick={() => setFilter("active")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 ${
+              filter === "active"
+                ? "bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+            }`}
+          >
+            <Clock size={12} />
+            Not Yet ({items.filter((item) => !completedBacklogItemIds.has(item.id)).length})
+          </button>
+          <button
+            onClick={() => setFilter("terminated")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 ${
+              filter === "terminated"
+                ? "bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+            }`}
+          >
+            <CheckCircle size={12} />
+            Terminated ({completedBacklogItemIds.size})
+          </button>
         </div>
 
         {isProductOwner ? (
@@ -323,11 +424,17 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
         <div className="flex items-center justify-center py-16">
           <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
         </div>
-      ) : items.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <div className="text-center py-16 bg-white dark:bg-zinc-900 rounded-3xl border border-dashed border-zinc-200 dark:border-zinc-800">
           <ClipboardList size={40} className="mx-auto text-zinc-300 mb-3" />
-          <p className="text-zinc-500 font-medium">Product backlog is empty.</p>
-          {isProductOwner && (
+          <p className="text-zinc-500 font-medium">
+            {filter === "all"
+              ? "Product backlog is empty."
+              : filter === "active"
+              ? "No active backlog items."
+              : "No terminated backlog items."}
+          </p>
+          {isProductOwner && filter === "all" && (
             <p className="text-xs text-zinc-400 mt-1">
               Click &quot;New Backlog Item&quot; to add your first user story.
             </p>
@@ -335,7 +442,7 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
         </div>
       ) : (
         <div className="space-y-2">
-          {items.map((item, idx) => (
+          {filteredItems.map((item, idx) => (
             <motion.div
               key={item.id}
               layout
@@ -418,8 +525,12 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
                   )}
 
                   {/* Priority position */}
-                  <div className="mt-0.5 w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-[11px] font-bold text-zinc-500 shrink-0">
-                    {idx + 1}
+                  <div className={`mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                    completedBacklogItemIds.has(item.id)
+                      ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
+                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500"
+                  }`}>
+                    {filter === "all" ? idx + 1 : filteredItems.indexOf(item) + 1}
                   </div>
 
                   {/* Content */}
@@ -429,8 +540,18 @@ const ProductBacklog: React.FC<ProductBacklogProps> = ({
                         <Hash size={9} />
                         {item.sequenceNumber}
                       </span>
+                      {completedBacklogItemIds.has(item.id) && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-full text-[9px] font-bold">
+                          <CheckCircle size={8} />
+                          Terminated
+                        </span>
+                      )}
                     </div>
-                    <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 leading-snug">
+                    <p className={`text-sm font-semibold leading-snug ${
+                      completedBacklogItemIds.has(item.id)
+                        ? "text-zinc-500 dark:text-zinc-400 line-through"
+                        : "text-zinc-900 dark:text-zinc-100"
+                    }`}>
                       {item.title}
                     </p>
                     {item.description && (
