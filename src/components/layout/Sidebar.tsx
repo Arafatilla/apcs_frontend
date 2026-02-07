@@ -10,7 +10,8 @@ import {
     Crown,
     Shield,
     User,
-    MessageSquare
+    MessageSquare,
+    Settings
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useRouter, usePathname } from 'next/navigation';
@@ -97,6 +98,13 @@ const Sidebar = () => {
             action: () => router.push('/chatroom'),
             roles: ['SUPERADMIN', 'ADMIN', 'USER'], // All roles can access chat
             path: '/chatroom'
+        },
+        {
+            icon: <Settings size={20} />,
+            label: 'Profile Settings',
+            action: () => router.push('/settings'),
+            roles: ['SUPERADMIN', 'ADMIN', 'USER'], // All roles can access settings
+            path: '/settings'
         },
     ];
 

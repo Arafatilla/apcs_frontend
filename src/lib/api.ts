@@ -26,6 +26,7 @@ interface User {
   email: string;
   name: string;
   role: "SUPERADMIN" | "ADMIN" | "USER";
+  avatarUrl?: string | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -310,6 +311,62 @@ class ApiService {
 
   async deleteUser(id: string): Promise<ApiResponse<void>> {
     return this.request<void>(`/users/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  async updateUserProfile(
+    id: string,
+    userData: Partial<{ name: string; email: string; password: string }>
+  ): Promise<ApiResponse<User>> {
+    return this.request<User>(`/users/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(userData),
+    });
+  }
+
+  async uploadAvatar(
+    id: string,
+    file: File
+  ): Promise<ApiResponse<{ avatarUrl: string }>> {
+    const token = this.getToken();
+    
+    const formData = new FormData();
+    formData.append("avatar", file);
+
+    try {
+      const url = `${API_BASE_URL}/users/${id}/avatar`;
+      const response = await fetch(url, {
+        method: "PUT",
+        headers: {
+          Authorization: token ? `Bearer ${token}` : "",
+        },
+        body: formData,
+        cache: "no-cache",
+      });
+
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        throw new Error("Invalid response from server");
+      }
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to upload avatar");
+      }
+
+      return data;
+    } catch (error) {
+      if (error instanceof Error) {
+        throw error;
+      }
+      throw new Error("Failed to upload avatar");
+    }
+  }
+
+  async deleteAvatar(id: string): Promise<ApiResponse<void>> {
+    return this.request<void>(`/users/${id}/avatar`, {
       method: "DELETE",
     });
   }

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Bell, Search, Settings, Crown, Shield, User } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
+import { useRouter } from "next/navigation";
 import NotificationPanel from "./NotificationPanel";
 
 interface HeaderProps {
@@ -12,6 +13,7 @@ interface HeaderProps {
 
 const Header = ({ showSearch = false }: HeaderProps) => {
   const { user } = useAuth();
+  const router = useRouter();
   const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
 
   const getInitials = (name: string, email: string) => {
@@ -84,7 +86,12 @@ const Header = ({ showSearch = false }: HeaderProps) => {
 
         <div className="h-8 w-[1px] bg-zinc-200 dark:bg-zinc-800 mx-2"></div>
 
-        <div className="flex items-center space-x-3 cursor-pointer group">
+        <motion.div 
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          onClick={() => router.push('/settings')}
+          className="flex items-center space-x-3 cursor-pointer group"
+        >
           <div className="text-right hidden sm:block">
             <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-indigo-600 transition-colors">
               {user?.name || "Guest"}
@@ -93,10 +100,22 @@ const Header = ({ showSearch = false }: HeaderProps) => {
               {user ? getRoleLabel(user.role) : "Not logged in"}
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold text-sm border border-indigo-200 dark:border-indigo-800">
-            {user ? getInitials(user.name, user.email) : "G"}
+          <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm border-2 border-indigo-200 dark:border-indigo-800 overflow-hidden group-hover:border-indigo-400 transition-colors">
+            {user?.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt={user.name}
+                className="w-full h-full object-cover absolute inset-0"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            ) : null}
+            <span className={user?.avatarUrl ? 'hidden' : ''}>
+              {user ? getInitials(user.name, user.email) : "G"}
+            </span>
           </div>
-        </div>
+        </motion.div>
       </div>
     </header>
   );

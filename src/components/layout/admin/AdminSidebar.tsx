@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { UserPlus, PlusCircle, LayoutGrid, Users, LogOut, MessageSquare } from "lucide-react";
+import { UserPlus, PlusCircle, LayoutGrid, Users, LogOut, MessageSquare, Settings } from "lucide-react";
 import { motion } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
 import AdminCreateUserModal from "@/components/modals/admin/AdminCreateUserModal";
@@ -65,6 +65,13 @@ const AdminSidebar = () => {
       action: () => router.push("/chatroom"),
       roles: ['ADMIN', 'USER'], // All non-SUPERADMIN users can access chat
       path: "/chatroom"
+    },
+    {
+      icon: <Settings size={20} />,
+      label: "Profile Settings",
+      action: () => router.push("/settings"),
+      roles: ['ADMIN', 'USER'], // All non-SUPERADMIN users can access settings
+      path: "/settings"
     },
   ];
 
