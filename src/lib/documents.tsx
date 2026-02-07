@@ -1,6 +1,24 @@
 /**
  * Document Management Library - Frontend utilities and hooks
  */
+import React from 'react';
+import {
+  File,
+  Image,
+  Video,
+  Music,
+  FileText,
+  FileSpreadsheet,
+  Presentation,
+  Archive,
+  Code,
+  Globe,
+  Palette,
+  FileCode,
+  Crown,
+  Edit,
+  Eye
+} from 'lucide-react';
 import { api, Document, DocumentType, DocumentRole, DocumentVisibility } from './api';
 
 // ═══════════════════════════════════════════════════════════════
@@ -8,27 +26,29 @@ import { api, Document, DocumentType, DocumentRole, DocumentVisibility } from '.
 // ═══════════════════════════════════════════════════════════════
 
 /**
- * Get file icon based on mime type
+ * Get file icon component based on mime type
  */
-export function getFileIcon(mimeType: string | null | undefined): string {
-  if (!mimeType) return '📄';
+export function getFileIcon(mimeType: string | null | undefined, size: number = 24): React.ReactElement {
+  const iconProps = { size, className: "text-zinc-600 dark:text-zinc-400" };
   
-  if (mimeType.startsWith('image/')) return '🖼️';
-  if (mimeType.startsWith('video/')) return '🎥';
-  if (mimeType.startsWith('audio/')) return '🎵';
+  if (!mimeType) return <File {...iconProps} />;
   
-  if (mimeType === 'application/pdf') return '📕';
-  if (mimeType.includes('word')) return '📘';
-  if (mimeType.includes('excel') || mimeType.includes('spreadsheet')) return '📗';
-  if (mimeType.includes('powerpoint') || mimeType.includes('presentation')) return '📙';
-  if (mimeType.includes('zip') || mimeType.includes('rar') || mimeType.includes('7z')) return '🗜️';
-  if (mimeType === 'text/plain') return '📝';
-  if (mimeType.includes('json')) return '📋';
-  if (mimeType.includes('javascript') || mimeType.includes('typescript')) return '📜';
-  if (mimeType.includes('html')) return '🌐';
-  if (mimeType.includes('css')) return '🎨';
+  if (mimeType.startsWith('image/')) return <Image {...iconProps} />;
+  if (mimeType.startsWith('video/')) return <Video {...iconProps} />;
+  if (mimeType.startsWith('audio/')) return <Music {...iconProps} />;
   
-  return '📄';
+  if (mimeType === 'application/pdf') return <FileText {...iconProps} />;
+  if (mimeType.includes('word')) return <FileText {...iconProps} />;
+  if (mimeType.includes('excel') || mimeType.includes('spreadsheet')) return <FileSpreadsheet {...iconProps} />;
+  if (mimeType.includes('powerpoint') || mimeType.includes('presentation')) return <Presentation {...iconProps} />;
+  if (mimeType.includes('zip') || mimeType.includes('rar') || mimeType.includes('7z')) return <Archive {...iconProps} />;
+  if (mimeType === 'text/plain') return <FileText {...iconProps} />;
+  if (mimeType.includes('json')) return <FileCode {...iconProps} />;
+  if (mimeType.includes('javascript') || mimeType.includes('typescript')) return <Code {...iconProps} />;
+  if (mimeType.includes('html')) return <Globe {...iconProps} />;
+  if (mimeType.includes('css')) return <Palette {...iconProps} />;
+  
+  return <File {...iconProps} />;
 }
 
 /**
@@ -148,13 +168,15 @@ export function getRoleDisplayName(role: DocumentRole): string {
 }
 
 /**
- * Get role icon
+ * Get role icon component
  */
-export function getRoleIcon(role: DocumentRole): string {
+export function getRoleIcon(role: DocumentRole, size: number = 16): React.ReactElement {
+  const iconProps = { size, className: "text-zinc-600 dark:text-zinc-400" };
+  
   const icons = {
-    [DocumentRole.OWNER]: '👑',
-    [DocumentRole.EDITOR]: '✏️',
-    [DocumentRole.VIEWER]: '👁️'
+    [DocumentRole.OWNER]: <Crown {...iconProps} />,
+    [DocumentRole.EDITOR]: <Edit {...iconProps} />,
+    [DocumentRole.VIEWER]: <Eye {...iconProps} />
   };
   return icons[role];
 }

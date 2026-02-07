@@ -9,6 +9,7 @@ import {
   Check,
   Clock,
   XCircle,
+  FileText,
 } from "lucide-react";
 import { Validator, getInitials, getStatusColor } from "@/lib/documentWorkflow";
 
@@ -207,10 +208,12 @@ const ValidationNode: React.FC<ValidationNodeProps> = ({
           className="
             mt-1 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800
             text-[10px] text-zinc-500 dark:text-zinc-400 max-w-[80px] truncate
+            flex items-center gap-1
           "
           title={validator.note}
         >
-          📝 Note
+          <FileText size={10} />
+          Note
         </div>
       )}
     </motion.div>

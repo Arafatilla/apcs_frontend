@@ -1,7 +1,20 @@
 "use client";
 
 import React from "react";
-import { Bell, X, Check, CheckCheck, Trash2, Loader2 } from "lucide-react";
+import { 
+  Bell, 
+  X, 
+  Check, 
+  CheckCheck, 
+  Trash2, 
+  Loader2,
+  Mail,
+  ClipboardList,
+  Zap,
+  Calendar,
+  MessageCircle,
+  FileText
+} from "lucide-react";
 import { motion } from "framer-motion";
 import { useNotifications } from "@/context/NotificationContext";
 import { Notification } from "@/lib/api";
@@ -64,13 +77,14 @@ const NotificationPanelContent: React.FC<NotificationPanelContentProps> = ({ onC
   };
 
   const getNotificationIcon = (type: string) => {
-    if (type.includes("INVITATION")) return "👋";
-    if (type.includes("TASK")) return "📋";
-    if (type.includes("SPRINT")) return "🏃";
-    if (type.includes("MEETING")) return "📅";
-    if (type.includes("MESSAGE")) return "💬";
-    if (type.includes("BACKLOG")) return "📝";
-    return "🔔";
+    const iconClass = "w-6 h-6 text-zinc-600 dark:text-zinc-400";
+    if (type.includes("INVITATION")) return <Mail className={iconClass} />;
+    if (type.includes("TASK")) return <ClipboardList className={iconClass} />;
+    if (type.includes("SPRINT")) return <Zap className={iconClass} />;
+    if (type.includes("MEETING")) return <Calendar className={iconClass} />;
+    if (type.includes("MESSAGE")) return <MessageCircle className={iconClass} />;
+    if (type.includes("BACKLOG")) return <FileText className={iconClass} />;
+    return <Bell className={iconClass} />;
   };
 
   return (
@@ -144,7 +158,7 @@ const NotificationPanelContent: React.FC<NotificationPanelContentProps> = ({ onC
                 onClick={() => handleNotificationClick(notification)}
               >
                 <div className="flex items-start gap-3">
-                  <div className="text-2xl flex-shrink-0">
+                  <div className="flex-shrink-0 flex items-center justify-center">
                     {getNotificationIcon(notification.type)}
                   </div>
                   <div className="flex-1 min-w-0">

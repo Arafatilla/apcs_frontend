@@ -320,7 +320,9 @@ function DocumentCard({ document, currentUserId, onClick, onDelete, onDownload }
         {isFolder ? (
           <Folder size={48} className="text-indigo-600 dark:text-indigo-400" />
         ) : (
-          <span className="text-4xl">{getFileIcon(document.mimeType)}</span>
+          <div className="text-indigo-600 dark:text-indigo-400">
+            {getFileIcon(document.mimeType, 48)}
+          </div>
         )}
       </div>
       
@@ -378,7 +380,9 @@ function DocumentListItem({ document, currentUserId, onClick, onDelete, onDownlo
           {isFolder ? (
             <Folder size={24} className="text-indigo-600 dark:text-indigo-400" />
           ) : (
-            <span className="text-2xl">{getFileIcon(document.mimeType)}</span>
+            <div className="text-indigo-600 dark:text-indigo-400">
+              {getFileIcon(document.mimeType, 24)}
+            </div>
           )}
         </div>
         
