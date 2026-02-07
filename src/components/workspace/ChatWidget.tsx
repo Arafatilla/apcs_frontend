@@ -7,7 +7,6 @@ import {
   X,
   Minimize2,
   Trash2,
-  ChevronDown,
   AlertCircle,
   RefreshCw,
 } from "lucide-react";
@@ -19,7 +18,6 @@ import {
   clearChatHistory,
   createUserMessage,
   createAssistantMessage,
-  getAgentDisplayName,
 } from "@/lib/chat";
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
@@ -33,17 +31,6 @@ interface ChatWidgetProps {
   sprintId?: string | null;
 }
 
-type AgentType = "workflow" | "scrum_master" | "administration";
-
-const AGENT_MAP: Record<
-  AgentType,
-  "workflow_agent" | "scrum_master_agent" | "administration_agent"
-> = {
-  workflow: "workflow_agent",
-  scrum_master: "scrum_master_agent",
-  administration: "administration_agent",
-};
-
 const ChatWidget: React.FC<ChatWidgetProps> = ({
   workspaceId,
   userId,
@@ -56,8 +43,6 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({
   const [messages, setMessages] = useState<ChatMessageType[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedAgent, setSelectedAgent] = useState<AgentType>("workflow");
-  const [isAgentDropdownOpen, setIsAgentDropdownOpen] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -126,8 +111,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({
     let assistantContent = "";
 
     try {
-      // Get agent ID
-      const agentId = AGENT_MAP[selectedAgent];
+      // Always use the Agile Team Orchestrator
+      const agentId = "orchestrator";
 
       // Use sessionId if available, otherwise create a temporary one
       const effectiveSessionId = sessionId || `temp_${userId}_${workspaceId}`;
@@ -153,7 +138,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({
           const filtered = prev.filter((m) => m.id !== assistantMessageId);
           const assistantMsg = createAssistantMessage(
             assistantContent,
-            selectedAgent
+            "orchestrator"
           );
           assistantMsg.id = assistantMessageId;
           return [...filtered, assistantMsg];
@@ -170,7 +155,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({
       // Add error message to chat
       const errorMsg = createAssistantMessage(
         `❌ Error: ${errorMessage}. Please try again.`,
-        selectedAgent
+        "orchestrator"
       );
       setMessages((prev) => {
         const filtered = prev.filter((m) => m.id !== assistantMessageId);
@@ -252,62 +237,14 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({
                 </div>
               </div>
 
-              {/* Workspace badge */}
+              {/* Workspace and Agent badges */}
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-xs bg-indigo-500 dark:bg-indigo-800 px-2 py-1 rounded-full">
                   {workspaceName}
                 </span>
-              </div>
-
-              {/* Agent selector */}
-              <div className="relative">
-                <button
-                  onClick={() => setIsAgentDropdownOpen(!isAgentDropdownOpen)}
-                  className="w-full bg-indigo-500 dark:bg-indigo-800 hover:bg-indigo-400 dark:hover:bg-indigo-700 px-3 py-2 rounded-xl text-sm font-medium flex items-center justify-between transition-colors"
-                  disabled={isLoading}
-                >
-                  <span>{getAgentDisplayName(selectedAgent)}</span>
-                  <ChevronDown
-                    size={16}
-                    className={`transition-transform ${
-                      isAgentDropdownOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-
-                <AnimatePresence>
-                  {isAgentDropdownOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-lg overflow-hidden z-50"
-                    >
-                      {(
-                        [
-                          "workflow",
-                          "scrum_master",
-                          "administration",
-                        ] as AgentType[]
-                      ).map((agent) => (
-                        <button
-                          key={agent}
-                          onClick={() => {
-                            setSelectedAgent(agent);
-                            setIsAgentDropdownOpen(false);
-                          }}
-                          className={`w-full px-4 py-2.5 text-sm text-left hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-colors ${
-                            selectedAgent === agent
-                              ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-medium"
-                              : "text-zinc-900 dark:text-zinc-100"
-                          }`}
-                        >
-                          {getAgentDisplayName(agent)}
-                        </button>
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                <span className="text-xs bg-emerald-500 dark:bg-emerald-800 px-2 py-1 rounded-full">
+                  🎯 Agile Team
+                </span>
               </div>
             </div>
 
@@ -358,8 +295,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({
                       Start a conversation
                     </h4>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                      Ask the {getAgentDisplayName(selectedAgent)} anything
-                      about your workspace
+                      Ask the Agile Team anything about your workspace
                     </p>
                   </div>
                 </div>
@@ -404,7 +340,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({
             <ChatInput
               onSend={handleSendMessage}
               disabled={isLoading}
-              placeholder={`Ask ${getAgentDisplayName(selectedAgent)}...`}
+              placeholder="Ask the Agile Team..."
             />
           </motion.div>
         )}

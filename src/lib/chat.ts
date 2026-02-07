@@ -7,7 +7,7 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   timestamp: string;
-  agentType?: "workflow" | "scrum_master" | "administration";
+  agentType?: "orchestrator" | "workflow" | "scrum_master" | "administration";
 }
 
 export interface ChatSession {
@@ -102,7 +102,7 @@ export function createUserMessage(content: string): ChatMessage {
  */
 export function createAssistantMessage(
   content: string,
-  agentType: "workflow" | "scrum_master" | "administration"
+  agentType: "orchestrator" | "workflow" | "scrum_master" | "administration"
 ): ChatMessage {
   return {
     id: generateMessageId(),
@@ -140,9 +140,10 @@ export function formatMessageTime(timestamp: string): string {
  * Get agent display name
  */
 export function getAgentDisplayName(
-  agentType: "workflow" | "scrum_master" | "administration"
+  agentType: "orchestrator" | "workflow" | "scrum_master" | "administration"
 ): string {
   const names = {
+    orchestrator: "🎯 Agile Team",
     workflow: "Workflow Agent",
     scrum_master: "Scrum Master",
     administration: "Admin Agent",
@@ -154,9 +155,10 @@ export function getAgentDisplayName(
  * Get agent color theme
  */
 export function getAgentColor(
-  agentType: "workflow" | "scrum_master" | "administration"
+  agentType: "orchestrator" | "workflow" | "scrum_master" | "administration"
 ): string {
   const colors = {
+    orchestrator: "emerald",
     workflow: "indigo",
     scrum_master: "blue",
     administration: "purple",
